@@ -1,0 +1,16 @@
+{
+  "deviceName": "MIKO",
+  "wifiSsid": "",
+  "wifiPassword": "",
+  "apPassword": "",
+  "apAlwaysOn": false,
+  "brightness": 5,
+  "rotation": 0,
+  "flipH": false,
+  "flipV": false,
+  "speed": 1.0,
+  "defaultMode": 0,
+  "autoSleep": 0,
+  "batteryCalib": 1.0
+}
+

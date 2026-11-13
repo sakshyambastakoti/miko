@@ -1,0 +1,222 @@
+# PROJECT MIKO — Smart Animated LED Keychain
+
+## Project Overview
+
+MIKO is a compact, smart, customizable, and Wi-Fi-enabled LED keychain built around an ESP32 development board and a MAX7219 8×8 Dot LED Matrix Display Module.
+
+The objective is to transform a conventional LED matrix into a miniature programmable digital companion that can display various pixel patterns, animated expressions, custom messages, icons, and interactive visual effects.
+
+MIKO should not be limited to displaying predefined animations. It should provide users with the ability to customize, create, manage, and upload their own display content through a dedicated web-based configuration portal without requiring direct firmware modification.
+
+The device should function as a standalone embedded gadget with a polished user experience, efficient power management, wireless configuration, and OTA firmware update capabilities.
+
+## 1. Core Hardware
+
+The initial hardware configuration consists of:
+
+- ESP32 Development Kit — Main processing and wireless communication unit.
+- MAX7219 8×8 Dot LED Matrix Display Module — Primary visual output.
+- Rechargeable battery — Portable power source.
+- Battery charging and voltage regulation circuitry.
+- inbuilt esp button for interaction  — Device interaction and mode control.
+
+The firmware should be modular enough to support future hardware upgrades, including additional buttons, sensors, sound modules, and alternative display modules.
+
+## 2. Display and Animation Engine
+
+Develop a dedicated animation engine capable of rendering different types of visual content on the 8×8 LED matrix.
+
+Required capabilities:
+
+- Preloaded pixel-art animations.
+- Animated facial expressions and emojis.
+- Heart, fire, skull, smiley, and other pixel patterns.
+- Scrolling text and custom messages.
+- Loading animations and transition effects.
+- Frame-by-frame animation playback.
+- Adjustable animation speed and brightness.
+- Animation looping and playback control.
+- Random animation mode.
+- Custom animation sequencing.
+
+The animation engine must be non-blocking and efficiently implemented so that display rendering does not interfere with Wi-Fi connectivity, web communication, OTA updates, or other background tasks.
+
+## 3. MIKO Studio — Web-Based Customization Portal
+
+Develop a modern, responsive web interface called **MIKO Studio** that acts as the central control and customization platform for the keychain.
+
+Users should be able to access the portal through a browser using the ESP32's local network connection.
+
+### Dashboard
+
+- Device connection status.
+- Current display content and animation.
+- Wi-Fi connection status.
+- Brightness and animation controls.
+- Device uptime and system information.
+- Quick access to frequently used features.
+
+### Pixel Art Editor
+
+- Interactive 8×8 pixel drawing canvas.
+- Individual LED control.
+- Clear, fill, invert, and reset tools.
+- Preview of the actual LED matrix output.
+- Save and load custom pixel patterns.
+- Export and import pixel designs.
+
+### Animation Studio
+
+- Create custom animations frame by frame.
+- Add, delete, duplicate, and rearrange frames.
+- Configure frame duration.
+- Preview animations before uploading.
+- Save animations as reusable projects.
+- Transfer custom animations to the ESP32.
+
+### Message Center
+
+- Enter custom text.
+- Configure scrolling direction.
+- Adjust scrolling speed.
+- Select display duration.
+- Support predefined message templates.
+
+### Animation Library
+
+- Browse built-in animations.
+- Upload custom animations.
+- Organize animations into categories.
+- Select the active animation.
+- Create custom playlists and animation sequences.
+
+### OTA Firmware Manager
+
+- Upload firmware through the web interface.
+- Display firmware version and update status.
+- Provide upload progress.
+- Validate firmware before installation.
+- Implement safe firmware updates with rollback or recovery support where possible.
+
+## 4. Wireless Connectivity and Communication
+
+Implement a reliable wireless communication architecture.
+
+- ESP32 Wi-Fi connectivity.
+- Initial Wi-Fi provisioning through an access-point configuration portal.
+- Local web server for MIKO Studio.
+- WebSocket communication for real-time display control.
+- HTTP endpoints for configuration and file management.
+- OTA firmware updates.
+- Automatic reconnection after network interruption.
+- Persistent configuration storage using ESP32 flash storage.
+
+The device should support both:
+
+**Access Point Mode:** MIKO creates its own Wi-Fi network so users can connect directly to its configuration portal.
+
+**Station Mode:** MIKO connects to an existing Wi-Fi network and remains accessible through the local network.
+
+## 5. Physical Interaction
+
+Implement button-based interaction so that MIKO remains useful without a smartphone or computer.
+
+Possible interactions:
+
+- Single press: Switch animation.
+- Double press: Change display mode.
+- Long press: Enter configuration or pairing mode.
+- Button combination: Reset or activate special functions.
+
+Button behavior should be configurable and implemented with proper debouncing.
+
+##
+
+The power architecture must account for the ESP32's operating voltage and the MAX7219 module's supply requirements.
+
+## 7. Firmware Architecture
+
+Use a modular, maintainable firmware structure.
+
+Suggested modules:
+
+- Display Manager
+- Animation Engine
+- Pixel Renderer
+- Animation Storage Manager
+- Wi-Fi Manager
+- Web Server
+- WebSocket Communication Manager
+- OTA Update Manager
+- Configuration Manager
+- Button Controller
+- Battery and Power Manager
+- System Diagnostics
+
+Use non-blocking programming practices and avoid unnecessary delays.
+
+Store persistent configurations and custom animation data using LittleFS or an appropriate ESP32 storage mechanism.
+
+## 8. Future-Ready Features
+
+Design the architecture to accommodate additional capabilities without requiring a complete firmware rewrite.
+
+Potential future additions:
+
+- Bluetooth configuration.
+- Smartphone notification integration.
+- Digital clock and date display.
+
+
+
+These features should be designed as optional extensions rather than mandatory requirements for the initial release.
+
+## 9. UI/UX and Product Design
+
+MIKO Studio should have a modern, minimal, premium interface.
+
+Design direction:
+
+- Dark-themed interface.
+- Clean typography.
+- Pixel-inspired visual elements.
+- Responsive desktop and mobile layouts.
+- Smooth transitions and interactive previews.
+- Simple navigation.
+- Clear device connection indicators.
+- Consistent visual design across all sections.
+
+The physical device should be compact, lightweight, and suitable for use as an everyday keychain.
+
+## 10. Development Requirements and Expected Deliverables
+
+Develop the project as a complete, functional embedded product rather than a basic LED matrix demonstration.
+
+Expected deliverables:
+
+1. Complete hardware connection documentation.
+2. Component list and power architecture.
+3. Fully functional ESP32 firmware.
+4. Modular animation rendering engine.
+5. Responsive MIKO Studio web portal.
+6. Custom pixel editor.
+7. Frame-based animation editor.
+8. Wireless configuration system.
+9. Functional OTA update mechanism.
+10. Persistent storage implementation.
+11. Button interaction system.
+12. Battery monitoring and power management.
+13. Firmware installation and configuration guide.
+14. Testing, debugging, and deployment documentation.
+
+## Final Product Vision
+
+MIKO should become a miniature programmable pixel companion that users can personalize, interact with, and continuously upgrade.
+
+The central development philosophy is:
+
+**CREATE. CUSTOMIZE. CONNECT.**
+
+MIKO should combine embedded systems, IoT, creative pixel art, wireless communication, and interactive web technology into a single compact and enjoyable product.
+
+Every feature must be implemented with attention to reliability, modularity, performance, power efficiency, and usability. Avoid placeholder functionality, hardcoded demonstrations presented as completed features, and unnecessary complexity.

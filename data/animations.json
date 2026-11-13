@@ -1,0 +1,31 @@
+[
+  {
+    "id": "retro_heart",
+    "name": "Retro Heart",
+    "frames": [
+      {
+        "duration": 250,
+        "data": [0, 102, 255, 255, 255, 126, 60, 24]
+      },
+      {
+        "duration": 250,
+        "data": [0, 0, 36, 126, 126, 60, 24, 0]
+      }
+    ]
+  },
+  {
+    "id": "blinking_eyes",
+    "name": "Blinking Eyes",
+    "frames": [
+      {
+        "duration": 600,
+        "data": [0, 102, 102, 0, 0, 126, 66, 0]
+      },
+      {
+        "duration": 150,
+        "data": [0, 0, 102, 0, 0, 126, 66, 0]
+      }
+    ]
+  }
+]
+
