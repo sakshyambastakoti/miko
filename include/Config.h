@@ -8,13 +8,26 @@
 #define MIKO_AP_SSID_PREFIX     "MIKO-Keychain-"
 #define MIKO_MDNS_NAME          "miko"
 
-// Default Hardware Pin Assignments (ESP32 DevKit)
+// Hardware Pin Assignments
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+// ESP32-S3 SuperMini (ESP32-S3FH4R2)
+#define PIN_MAX7219_DIN         6   // SPI MOSI (edge header GPIO 6)
+#define PIN_MAX7219_CLK         7   // SPI CLK  (edge header GPIO 7)
+#define PIN_MAX7219_CS          5   // SPI CS   (edge header GPIO 5)
+#define PIN_BUTTON              4   // External tactile button on GPIO 4 (Active LOW, internal pull-up)
+#define PIN_BATTERY_ADC         1   // ADC1_CH0 (Safe analog input while Wi-Fi is active)
+#define PIN_STATUS_LED          48  // Onboard WS2812 RGB LED (GPIO 48 on standard S3 SuperMini)
+#define STATUS_LED_IS_NEOPIXEL  1   // Set to 0 if your board has a standard single-color LED
+#else
+// Classic ESP32 DevKit
 #define PIN_MAX7219_DIN         23  // VSPI MOSI
 #define PIN_MAX7219_CLK         18  // VSPI CLK
 #define PIN_MAX7219_CS          5   // VSPI CS
 #define PIN_BUTTON              0   // Inbuilt BOOT button (Active LOW)
 #define PIN_BATTERY_ADC         34  // ADC1_CH6 (Analog input only)
 #define PIN_STATUS_LED          2   // Onboard Blue LED
+#define STATUS_LED_IS_NEOPIXEL  0
+#endif
 
 // MAX7219 Matrix Dimensions
 #define MATRIX_WIDTH            8

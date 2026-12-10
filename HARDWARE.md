@@ -10,7 +10,7 @@ MIKO is an ultra-compact smart keychain built with an **ESP32 DevKit** processin
 
 | Component | Specification / Part Number | Quantity | Description / Purpose |
 | :--- | :--- | :--- | :--- |
-| **Microcontroller** | ESP32-WROOM-32 (30-pin or 38-pin DevKit) | 1 | 240 MHz dual-core MCU, Wi-Fi 802.11 b/g/n, Bluetooth, Flash memory |
+| **Microcontroller** | **ESP32-S3 SuperMini** (`ESP32-S3FH4R2`, 4MB Flash, 2MB PSRAM) or ESP32-WROOM-32 DevKit | 1 | 240 MHz dual-core MCU, Wi-Fi 802.11 b/g/n, BLE 5, Native USB-C |
 | **LED Matrix Display** | MAX7219 8×8 Red/Green Dot Matrix Module | 1 | SPI-driven matrix display with integrated shift registers |
 | **Rechargeable Battery** | 3.7V Li-Po Cell (400mAh – 650mAh, e.g. 602535 / 702030) | 1 | High energy density compact power source |
 | **Battery Charger** | TP4056 USB-C Li-ion Charging Module with Protection | 1 | 5V USB-C charge input, overcharge & overdischarge protection |
@@ -25,7 +25,23 @@ MIKO is an ultra-compact smart keychain built with an **ESP32 DevKit** processin
 
 ## 3. Pinout & Interconnection Diagram
 
-### ESP32 to MAX7219 Matrix Connection
+### ESP32-S3 SuperMini to MAX7219 Matrix Connection (Default Target)
+
+| MAX7219 Pin | ESP32-S3 SuperMini Pin | Function |
+| :--- | :--- | :--- |
+| **VCC** | **5V** (or battery VBAT / 3.3V) | Matrix logic & LED anode supply |
+| **GND** | **GND** | Common ground |
+| **DIN (Data In)** | **GPIO 6** | SPI MOSI (routed via GPIO Matrix) |
+| **CS / LOAD** | **GPIO 5** | SPI Chip Select / Data Latch |
+| **CLK (Clock)** | **GPIO 7** | SPI Clock (10 MHz) |
+
+| Control / Sensor (S3 SuperMini) | ESP32-S3 GPIO | Logic / Notes |
+| :--- | :--- | :--- |
+| **Control Button** | **GPIO 4** | Tactile switch wired between **GPIO 4** and **GND**, Active LOW (Internal Pull-Up) |
+| **Battery ADC** | **GPIO 1** (`ADC1_CH0`) | 100kΩ / 100kΩ divider from Battery + (safe with Wi-Fi active) |
+| **Status RGB LED** | **GPIO 48** | Onboard WS2812 RGB LED (`rgbLedWrite`; set `STATUS_LED_IS_NEOPIXEL 0` if using a plain LED clone) |
+
+### Classic ESP32 DevKit to MAX7219 Matrix Connection (`env:esp32dev`)
 
 | MAX7219 Pin | ESP32 GPIO Pin | Alternate Hardware SPI | Function |
 | :--- | :--- | :--- | :--- |
@@ -47,23 +63,23 @@ Connect the battery directly across the 100kΩ / 100kΩ voltage divider to safel
                │
               [R1: 100kΩ]
                │
-               ├───────────────────> ESP32 GPIO 34 (ADC1_CH6)
-               │
+               ├───────────────────> GPIO 1 (ESP32-S3 SuperMini, ADC1_CH0)
+               │                     or GPIO 34 (ESP32 DevKit, ADC1_CH6)
               [R2: 100kΩ]
                │
               === GND
 ```
 
-- When Battery = 4.20V (100% full): Voltage at GPIO 34 = 2.10V (Well within 3.3V ADC limit)
-- When Battery = 3.20V (0% cutoff): Voltage at GPIO 34 = 1.60V
+- When Battery = 4.20V (100% full): Voltage at ADC pin = 2.10V (Well within 3.3V ADC limit)
+- When Battery = 3.20V (0% cutoff): Voltage at ADC pin = 1.60V
 - Divider Ratio defined in `Config.h`: `2.00f`
 
 ### User Interaction & Buttons
 
-| Control | ESP32 GPIO | Logic State | Default Behavior |
+| Control | ESP32-S3 SuperMini / ESP32 GPIO | Logic State | Default Behavior |
 | :--- | :--- | :--- | :--- |
-| **BOOT Button** | **GPIO 0** | Active LOW (Internal Pull-Up) | Single click: Next anim<br>Double click: Cycle mode<br>Hold (>1.8s): Toggle SoftAP |
-| **Status LED** | **GPIO 2** | Active HIGH | Flash on button click / boot |
+| **Control Button** | **GPIO 4** (S3 SuperMini) / **GPIO 0** (DevKit) | Active LOW (Internal Pull-Up) | Single click: Next anim<br>Double click: Cycle mode<br>Hold (>1.8s): Toggle SoftAP |
+| **Status LED** | **GPIO 48** (S3 WS2812 RGB) / **GPIO 2** (DevKit) | Active | Flash on button click / boot |
 
 ---
 

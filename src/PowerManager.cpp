@@ -19,14 +19,14 @@ void PowerManager::begin() {
 }
 
 float PowerManager::readRawVoltage() {
-    uint32_t sum = 0;
+    uint32_t sumMv = 0;
     const int samples = 16;
     for (int i = 0; i < samples; i++) {
-        sum += analogRead(_adcPin);
+        // Uses factory eFuse ADC calibration (accurate across both ESP32 and ESP32-S3)
+        sumMv += analogReadMilliVolts(_adcPin);
         delayMicroseconds(50);
     }
-    float rawAvg = (float)sum / samples;
-    float pinVoltage = (rawAvg / ADC_RESOLUTION) * ADC_REF_VOLTAGE * _calibFactor;
+    float pinVoltage = ((float)sumMv / samples) / 1000.0f * _calibFactor;
     return pinVoltage * _dividerRatio;
 }
 
