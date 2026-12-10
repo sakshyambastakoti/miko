@@ -114,6 +114,15 @@ static const AnimationFrame FRAMES_SLEEPY[] = {
     { {0x3F, 0x47, 0x81, 0x81, 0x99, 0x81, 0x42, 0x3C}, 500 }  // + zz
 };
 
+// 16. Wi-Fi Signal Portal Symbol (5 frames)
+static const AnimationFrame FRAMES_WIFI_PORTAL[] = {
+    { {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18}, 220 }, // AP dot
+    { {0x00, 0x00, 0x00, 0x00, 0x18, 0x24, 0x18, 0x18}, 220 }, // + inner arc
+    { {0x00, 0x00, 0x3C, 0x42, 0x18, 0x24, 0x18, 0x18}, 220 }, // + mid arc
+    { {0x7E, 0x81, 0x3C, 0x42, 0x18, 0x24, 0x18, 0x18}, 550 }, // full Wi-Fi symbol
+    { {0x7E, 0x81, 0x3C, 0x42, 0x18, 0x24, 0x00, 0x00}, 200 }  // pulse dot
+};
+
 const AnimationDef BUILTIN_ANIMATIONS[] = {
     { "beating_heart",  "Beating Heart",   "Patterns",    4, FRAMES_HEART },
     { "happy_bot",      "Happy Miko",      "Expressions", 4, FRAMES_HAPPY },
@@ -129,7 +138,8 @@ const AnimationDef BUILTIN_ANIMATIONS[] = {
     { "skull",          "Skull",           "Patterns",    3, FRAMES_SKULL },
     { "music_eq",       "Equalizer",       "Tech",        4, FRAMES_MUSIC_EQ },
     { "loading_radar",  "Radar Spinner",   "Tech",        8, FRAMES_RADAR },
-    { "matrix_rain",    "Digital Rain",    "Tech",        4, FRAMES_MATRIX_RAIN }
+    { "matrix_rain",    "Digital Rain",    "Tech",        4, FRAMES_MATRIX_RAIN },
+    { "wifi_portal",    "Wi-Fi Signal",    "Tech",        5, FRAMES_WIFI_PORTAL }
 };
 
 const size_t BUILTIN_ANIMATION_COUNT = sizeof(BUILTIN_ANIMATIONS) / sizeof(BUILTIN_ANIMATIONS[0]);

@@ -8,6 +8,7 @@ enum ButtonEvent {
     BTN_NONE = 0,
     BTN_SINGLE_CLICK,
     BTN_DOUBLE_CLICK,
+    BTN_TRIPLE_CLICK,
     BTN_LONG_PRESS
 };
 
@@ -20,6 +21,7 @@ public:
 
     void onSingleClick(std::function<void()> cb) { _onSingleClick = cb; }
     void onDoubleClick(std::function<void()> cb) { _onDoubleClick = cb; }
+    void onTripleClick(std::function<void()> cb) { _onTripleClick = cb; }
     void onLongPress(std::function<void()> cb)   { _onLongPress = cb; }
 
     bool isPressed() const { return _lastRawState == LOW; }
@@ -28,6 +30,7 @@ private:
     uint8_t _pin;
     std::function<void()> _onSingleClick;
     std::function<void()> _onDoubleClick;
+    std::function<void()> _onTripleClick;
     std::function<void()> _onLongPress;
 
     int _lastRawState;

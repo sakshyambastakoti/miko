@@ -80,17 +80,19 @@
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFiUdp.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/Network/src/NetworkUdp.h \
  include/WebServerManager.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/WebServer.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/HTTP_Method.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/Uri.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/middleware/Middleware.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/detail/RequestHandler.h \
- .pio/libdeps/esp32-s3-supermini/WebSockets/src/WebSocketsServer.h \
- .pio/libdeps/esp32-s3-supermini/WebSockets/src/WebSockets.h \
- .pio/libdeps/esp32-s3-supermini/WebSockets/src/WebSocketsVersion.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/NetworkClientSecure/src/WiFiClientSecure.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/NetworkClientSecure/src/NetworkClientSecure.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/NetworkClientSecure/src/ssl_client.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/ESPAsyncWebServer.h \
+ .pio/libdeps/esp32-s3-supermini/AsyncTCP/src/AsyncTCP.h \
+ .pio/libdeps/esp32-s3-supermini/AsyncTCP/src/AsyncTCPVersion.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/AsyncWebServerVersion.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/./literals.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/AsyncEventSource.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/AsyncWebSocket.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/AsyncWebServerLogging.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/esp32-hal-log.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/WebHandlerImpl.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/WebResponseImpl.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/AsyncJson.h \
+ .pio/libdeps/esp32-s3-supermini/ESPAsyncWebServer/src/ChunkPrint.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/Update/src/Update.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/MD5Builder.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/HashBuilder.h \

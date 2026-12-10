@@ -1,9 +1,11 @@
 #pragma once
 
 #include <Arduino.h>
-#include <WebServer.h>
-#include <WebSocketsServer.h>
+#include <ESPAsyncWebServer.h>
 #include <Update.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <functional>
 #include "Config.h"
 #include "AnimationEngine.h"
 #include "PowerManager.h"
@@ -14,16 +16,18 @@
 
 class WebServerManager {
 public:
-    WebServerManager(AnimationEngine& engine, 
-                     PowerManager& power, 
-                     StorageManager& storage, 
-                     WiFiManager& wifi, 
+    WebServerManager(AnimationEngine& engine,
+                     PowerManager& power,
+                     StorageManager& storage,
+                     WiFiManager& wifi,
                      DeviceConfig& config);
 
     void begin();
-    void update(); // Non-blocking server and websocket handle in loop
+    void update(); // Periodic WebSocket broadcast, cleanup, and deferred restart
 
     void broadcastStatus();
+    void lock();
+    void unlock();
 
 private:
     AnimationEngine& _engine;
@@ -32,12 +36,21 @@ private:
     WiFiManager& _wifi;
     DeviceConfig& _config;
 
-    WebServer _server;
-    WebSocketsServer _ws;
+    AsyncWebServer _server;
+    AsyncWebSocket _ws;
+    SemaphoreHandle_t _mutex;
     unsigned long _lastBroadcastTime;
+    bool _restartPending;
+    unsigned long _restartAtMs;
 
     void setupRoutes();
     void setupWebSocket();
-    void handleWebSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length);
+    void onJsonPost(const char* uri, std::function<void(AsyncWebServerRequest*, JsonDocument&)> handler);
+    void handleWebSocketEvent(AsyncWebSocket* server,
+                              AsyncWebSocketClient* client,
+                              AwsEventType type,
+                              void* arg,
+                              uint8_t* data,
+                              size_t len);
+    String buildStatusJson();
 };
-

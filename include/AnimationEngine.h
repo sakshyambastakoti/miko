@@ -47,6 +47,11 @@ public:
     void setStaticFrame(const uint8_t* frame);
     const uint8_t* getStaticFrame() const { return _staticFrame; }
 
+    // Sand hourglass countdown timer mode (12 grains x 2s = 24s default)
+    void startTimer(uint32_t durationSec = 24);
+    uint32_t getTimerRemainingSeconds() const;
+    bool isTimerFinished() const;
+
     // Playback modifiers
     void setSpeedMultiplier(float speed);
     float getSpeedMultiplier() const { return _speedMultiplier; }
@@ -92,9 +97,18 @@ private:
     // Static frame buffer
     uint8_t _staticFrame[8];
 
+    // Sand hourglass timer state
+    unsigned long _timerStartMs;
+    unsigned long _timerDurationMs;
+    unsigned long _lastTimerTickMs;
+    uint8_t _timerSandStep;
+    bool _timerBlinkState;
+
     void updateBuiltin();
     void updateCustom();
     void updateText();
     void updateRandom();
+    void updateTimer();
+    void renderTimerFrame();
 };
 

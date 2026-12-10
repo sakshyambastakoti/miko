@@ -1,9 +1,13 @@
 #include "WebServerManager.h"
 
-WebServerManager::WebServerManager(AnimationEngine& engine, 
-                                   PowerManager& power, 
-                                   StorageManager& storage, 
-                                   WiFiManager& wifi, 
+namespace {
+constexpr size_t MAX_JSON_BODY_BYTES = 16384;
+}
+
+WebServerManager::WebServerManager(AnimationEngine& engine,
+                                   PowerManager& power,
+                                   StorageManager& storage,
+                                   WiFiManager& wifi,
                                    DeviceConfig& config)
     : _engine(engine),
       _power(power),
@@ -11,53 +15,115 @@ WebServerManager::WebServerManager(AnimationEngine& engine,
       _wifi(wifi),
       _config(config),
       _server(80),
-      _ws(81),
-      _lastBroadcastTime(0) {}
+      _ws("/ws"),
+      _mutex(xSemaphoreCreateRecursiveMutex()),
+      _lastBroadcastTime(0),
+      _restartPending(false),
+      _restartAtMs(0) {}
+
+void WebServerManager::lock() {
+    if (_mutex) xSemaphoreTakeRecursive(_mutex, portMAX_DELAY);
+}
+
+void WebServerManager::unlock() {
+    if (_mutex) xSemaphoreGiveRecursive(_mutex);
+}
 
 void WebServerManager::begin() {
-    setupRoutes();
+    DefaultHeaders::Instance().addHeader("Access-Control-Allow-Origin", "*");
+    DefaultHeaders::Instance().addHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    DefaultHeaders::Instance().addHeader("Access-Control-Allow-Headers", "Content-Type");
+
     setupWebSocket();
+    setupRoutes();
     _server.begin();
-    _ws.begin();
-    Serial.println("[HTTP] MIKO Web Server started on port 80");
-    Serial.println("[WS] MIKO WebSocket Server started on port 81");
+    Serial.println("[HTTP] Async MIKO Web Server started on port 80");
+    Serial.println("[WS]   Async WebSocket Server mounted at /ws (port 80)");
+}
+
+String WebServerManager::buildStatusJson() {
+    JsonDocument doc;
+    lock();
+    SystemDiagnostics::serializeStatusJson(doc, _engine, _power, _storage, _config);
+    unlock();
+    String res;
+    serializeJson(doc, res);
+    return res;
+}
+
+void WebServerManager::onJsonPost(const char* uri,
+                                  std::function<void(AsyncWebServerRequest*, JsonDocument&)> handler) {
+    _server.on(
+        uri,
+        HTTP_POST,
+        [this, handler](AsyncWebServerRequest* request) {
+            _power.recordUserActivity();
+            char* raw = static_cast<char*>(request->_tempObject);
+            if (!raw) {
+                request->send(400, "application/json", "{\"error\":\"Missing body\"}");
+                return;
+            }
+            JsonDocument doc;
+            DeserializationError err = deserializeJson(doc, raw);
+            free(raw);
+            request->_tempObject = nullptr;
+            if (err) {
+                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
+                return;
+            }
+            handler(request, doc);
+        },
+        nullptr,
+        [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+            if (total == 0 || total > MAX_JSON_BODY_BYTES) return;
+            if (index == 0 && !request->_tempObject) {
+                char* buf = static_cast<char*>(malloc(total + 1));
+                if (!buf) return;
+                buf[total] = '\0';
+                request->_tempObject = buf;
+            }
+            char* buf = static_cast<char*>(request->_tempObject);
+            if (buf && (index + len) <= total) {
+                memcpy(buf + index, data, len);
+            }
+        });
 }
 
 void WebServerManager::setupRoutes() {
-    // Enable CORS
-    _server.enableCORS(true);
-
-    // Serve MIKO Studio SPA
-    _server.on("/", HTTP_GET, [this]() {
+    // Serve gzipped MIKO Studio SPA with instant ETag revalidation
+    _server.on("/", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
-        _server.send_P(200, "text/html", INDEX_HTML);
+        String etag = String("\"") + MIKO_FW_VERSION + "-" + String(INDEX_HTML_GZ_LEN) + "\"";
+        if (request->hasHeader("If-None-Match") && request->header("If-None-Match") == etag) {
+            AsyncWebServerResponse* res = request->beginResponse(304);
+            res->addHeader("ETag", etag);
+            res->addHeader("Cache-Control", "no-cache");
+            request->send(res);
+            return;
+        }
+        AsyncWebServerResponse* res = request->beginResponse(200, "text/html", INDEX_HTML_GZ, INDEX_HTML_GZ_LEN);
+        res->addHeader("Content-Encoding", "gzip");
+        res->addHeader("ETag", etag);
+        res->addHeader("Cache-Control", "no-cache");
+        request->send(res);
+    });
+
+    // Inline SVG favicon so browsers never stall on 404 retries
+    _server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* request) {
+        AsyncWebServerResponse* res = request->beginResponse(200, "image/svg+xml", FAVICON_SVG);
+        res->addHeader("Cache-Control", "public, max-age=604800");
+        request->send(res);
     });
 
     // Telemetry & Status
-    _server.on("/api/status", HTTP_GET, [this]() {
+    _server.on("/api/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
-        JsonDocument doc;
-        SystemDiagnostics::serializeStatusJson(doc, _engine, _power, _storage, _config);
-        String res;
-        serializeJson(doc, res);
-        _server.send(200, "application/json", res);
+        request->send(200, "application/json", buildStatusJson());
     });
 
-    // Control Endpoint
-    _server.on("/api/control", HTTP_POST, [this]() {
-        _power.recordUserActivity();
-        if (!_server.hasArg("plain")) {
-            _server.send(400, "application/json", "{\"error\":\"Missing body\"}");
-            return;
-        }
-
-        JsonDocument doc;
-        DeserializationError err = deserializeJson(doc, _server.arg("plain"));
-        if (err) {
-            _server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
-            return;
-        }
-
+    // Playback Control
+    onJsonPost("/api/control", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
+        lock();
         if (doc["brightness"].is<int>()) {
             _engine.getDriver().setBrightness((uint8_t)doc["brightness"].as<int>());
         }
@@ -65,7 +131,15 @@ void WebServerManager::setupRoutes() {
             _engine.setSpeedMultiplier(doc["speed"].as<float>());
         }
         if (doc["mode"].is<int>()) {
-            _engine.setMode((DisplayMode)doc["mode"].as<int>());
+            DisplayMode m = (DisplayMode)doc["mode"].as<int>();
+            if (m == MODE_TIMER) {
+                uint32_t sec = doc["timerSec"] | 24;
+                _engine.startTimer(sec);
+            } else {
+                _engine.setMode(m);
+            }
+        } else if (doc["timerSec"].is<int>()) {
+            _engine.startTimer((uint32_t)doc["timerSec"].as<int>());
         }
         if (doc["animId"].is<const char*>()) {
             _engine.playBuiltinById(doc["animId"].as<const char*>());
@@ -88,70 +162,49 @@ void WebServerManager::setupRoutes() {
         }
         if (doc["power"].is<bool>()) {
             bool p = doc["power"].as<bool>();
-            if (!p) _engine.setMode(MODE_OFF);
-            else _engine.setMode(MODE_LIBRARY);
+            _engine.setMode(p ? MODE_LIBRARY : MODE_OFF);
         }
+        unlock();
 
-        JsonDocument resDoc;
-        SystemDiagnostics::serializeStatusJson(resDoc, _engine, _power, _storage, _config);
-        String res;
-        serializeJson(resDoc, res);
-        _server.send(200, "application/json", res);
+        request->send(200, "application/json", buildStatusJson());
         broadcastStatus();
     });
 
     // Live Frame Draw
-    _server.on("/api/display/live", HTTP_POST, [this]() {
-        _power.recordUserActivity();
-        if (!_server.hasArg("plain")) {
-            _server.send(400, "application/json", "{\"error\":\"Missing body\"}");
+    onJsonPost("/api/display/live", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
+        if (!doc["buffer"].is<JsonArray>()) {
+            request->send(400, "application/json", "{\"error\":\"Invalid buffer\"}");
             return;
         }
-
-        JsonDocument doc;
-        if (deserializeJson(doc, _server.arg("plain")) || !doc["buffer"].is<JsonArray>()) {
-            _server.send(400, "application/json", "{\"error\":\"Invalid buffer\"}");
-            return;
-        }
-
         uint8_t buf[8];
         JsonArray arr = doc["buffer"].as<JsonArray>();
         for (int i = 0; i < 8; i++) {
             buf[i] = (i < arr.size()) ? arr[i].as<uint8_t>() : 0;
         }
+        lock();
         _engine.setStaticFrame(buf);
-        _server.send(200, "application/json", "{\"status\":\"ok\"}");
+        unlock();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
 
     // Scrolling Message
-    _server.on("/api/message", HTTP_POST, [this]() {
-        _power.recordUserActivity();
-        if (!_server.hasArg("plain")) {
-            _server.send(400, "application/json", "{\"error\":\"Missing body\"}");
-            return;
-        }
-
-        JsonDocument doc;
-        if (deserializeJson(doc, _server.arg("plain"))) {
-            _server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
-            return;
-        }
-
+    onJsonPost("/api/message", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
         String text = doc["text"] | "MIKO";
         uint16_t speed = doc["speed"] | 70;
         int16_t loops = doc["loops"] | -1;
 
+        lock();
         _engine.playText(text, speed, loops);
-        _server.send(200, "application/json", "{\"status\":\"ok\"}");
+        unlock();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
         broadcastStatus();
     });
 
     // Built-in Animations List
-    _server.on("/api/animations/builtin", HTTP_GET, [this]() {
+    _server.on("/api/animations/builtin", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
         JsonDocument doc;
         JsonArray arr = doc.to<JsonArray>();
-
         for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
             const AnimationDef* anim = getBuiltinAnimation(i);
             JsonObject obj = arr.add<JsonObject>();
@@ -160,33 +213,22 @@ void WebServerManager::setupRoutes() {
             obj["category"] = anim->category;
             obj["frames"] = anim->frameCount;
         }
-
         String res;
         serializeJson(doc, res);
-        _server.send(200, "application/json", res);
+        request->send(200, "application/json", res);
     });
 
     // Custom Animations List
-    _server.on("/api/animations/custom", HTTP_GET, [this]() {
+    _server.on("/api/animations/custom", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
+        lock();
         String json = _storage.getCustomAnimationsJson();
-        _server.send(200, "application/json", json);
+        unlock();
+        request->send(200, "application/json", json);
     });
 
     // Save Custom Animation
-    _server.on("/api/animations/custom", HTTP_POST, [this]() {
-        _power.recordUserActivity();
-        if (!_server.hasArg("plain")) {
-            _server.send(400, "application/json", "{\"error\":\"Missing body\"}");
-            return;
-        }
-
-        JsonDocument doc;
-        if (deserializeJson(doc, _server.arg("plain"))) {
-            _server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
-            return;
-        }
-
+    onJsonPost("/api/animations/custom", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
         CustomAnimation anim;
         memset(&anim, 0, sizeof(anim));
         strncpy(anim.id, doc["id"] | "custom", sizeof(anim.id) - 1);
@@ -204,33 +246,39 @@ void WebServerManager::setupRoutes() {
             anim.frameCount++;
         }
 
+        lock();
         bool ok = _storage.saveCustomAnimation(anim);
-        _server.send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"ok\"}" : "{\"error\":\"Save failed\"}");
+        unlock();
+        request->send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"ok\"}" : "{\"error\":\"Save failed\"}");
     });
 
     // Delete Custom Animation
-    _server.on("/api/animations/custom", HTTP_DELETE, [this]() {
+    _server.on("/api/animations/custom", HTTP_DELETE, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
-        if (!_server.hasArg("id")) {
-            _server.send(400, "application/json", "{\"error\":\"Missing id parameter\"}");
+        if (!request->hasParam("id")) {
+            request->send(400, "application/json", "{\"error\":\"Missing id parameter\"}");
             return;
         }
-        String id = _server.arg("id");
+        String id = request->getParam("id")->value();
+        lock();
         bool ok = _storage.deleteCustomAnimation(id.c_str());
-        _server.send(ok ? 200 : 404, "application/json", ok ? "{\"status\":\"deleted\"}" : "{\"error\":\"Not found\"}");
+        unlock();
+        request->send(ok ? 200 : 404, "application/json", ok ? "{\"status\":\"deleted\"}" : "{\"error\":\"Not found\"}");
     });
 
-    // Scan Wi-Fi
-    _server.on("/api/wifi/scan", HTTP_GET, [this]() {
+    // Non-blocking Wi-Fi Scan
+    _server.on("/api/wifi/scan", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
         String json = _wifi.scanNetworksJson();
-        _server.send(200, "application/json", json);
+        int code = json.startsWith("{\"scanning\"") ? 202 : 200;
+        request->send(code, "application/json", json);
     });
 
     // Configuration Read
-    _server.on("/api/config", HTTP_GET, [this]() {
+    _server.on("/api/config", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
         JsonDocument doc;
+        lock();
         doc["deviceName"] = _config.deviceName;
         doc["wifiSsid"] = _config.wifiSsid;
         doc["apPassword"] = _config.apPassword;
@@ -243,162 +291,176 @@ void WebServerManager::setupRoutes() {
         doc["defaultMode"] = _config.defaultMode;
         doc["autoSleep"] = _config.autoSleepSec;
         doc["batteryCalib"] = _config.batteryCalibFactor;
+        unlock();
 
         String res;
         serializeJson(doc, res);
-        _server.send(200, "application/json", res);
+        request->send(200, "application/json", res);
     });
 
     // Configuration Save
-    _server.on("/api/config", HTTP_POST, [this]() {
-        _power.recordUserActivity();
-        if (!_server.hasArg("plain")) {
-            _server.send(400, "application/json", "{\"error\":\"Missing body\"}");
-            return;
-        }
-
-        JsonDocument doc;
-        if (deserializeJson(doc, _server.arg("plain"))) {
-            _server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
-            return;
-        }
-
+    onJsonPost("/api/config", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
+        lock();
         if (doc["deviceName"].is<const char*>()) {
             strncpy(_config.deviceName, doc["deviceName"], sizeof(_config.deviceName) - 1);
+            _config.deviceName[sizeof(_config.deviceName) - 1] = '\0';
         }
         if (doc["wifiSsid"].is<const char*>()) {
             strncpy(_config.wifiSsid, doc["wifiSsid"], sizeof(_config.wifiSsid) - 1);
+            _config.wifiSsid[sizeof(_config.wifiSsid) - 1] = '\0';
         }
         if (doc["wifiPassword"].is<const char*>()) {
             const char* wp = doc["wifiPassword"];
             if (strlen(wp) > 0) {
                 strncpy(_config.wifiPassword, wp, sizeof(_config.wifiPassword) - 1);
+                _config.wifiPassword[sizeof(_config.wifiPassword) - 1] = '\0';
             }
         }
         if (doc["apPassword"].is<const char*>()) {
             strncpy(_config.apPassword, doc["apPassword"], sizeof(_config.apPassword) - 1);
+            _config.apPassword[sizeof(_config.apPassword) - 1] = '\0';
         }
         if (doc["apAlwaysOn"].is<bool>()) _config.apAlwaysOn = doc["apAlwaysOn"];
-        if (doc["rotation"].is<int>()) {
-            _config.rotation = doc["rotation"];
-            _engine.getDriver().setOrientation(_config.rotation, _config.flipHorizontal, _config.flipVertical);
-        }
-        if (doc["flipH"].is<bool>()) {
-            _config.flipHorizontal = doc["flipH"];
-            _engine.getDriver().setOrientation(_config.rotation, _config.flipHorizontal, _config.flipVertical);
-        }
-        if (doc["flipV"].is<bool>()) {
-            _config.flipVertical = doc["flipV"];
-            _engine.getDriver().setOrientation(_config.rotation, _config.flipHorizontal, _config.flipVertical);
-        }
+        if (doc["rotation"].is<int>()) _config.rotation = doc["rotation"];
+        if (doc["flipH"].is<bool>()) _config.flipHorizontal = doc["flipH"];
+        if (doc["flipV"].is<bool>()) _config.flipVertical = doc["flipV"];
+        _engine.getDriver().setOrientation(_config.rotation, _config.flipHorizontal, _config.flipVertical);
         if (doc["autoSleep"].is<int>()) {
             _config.autoSleepSec = doc["autoSleep"];
             _power.setAutoSleepTimeout(_config.autoSleepSec);
         }
-
         bool ok = _storage.saveConfig(_config);
-        _server.send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"saved\"}" : "{\"error\":\"Save failed\"}");
+        unlock();
+
+        request->send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"saved\"}" : "{\"error\":\"Save failed\"}");
     });
 
-    // Reboot ESP32
-    _server.on("/api/restart", HTTP_POST, [this]() {
-        _server.send(200, "application/json", "{\"status\":\"restarting\"}");
-        delay(300);
-        ESP.restart();
+    // Deferred Reboot
+    _server.on("/api/restart", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        request->send(200, "application/json", "{\"status\":\"restarting\"}");
+        _restartPending = true;
+        _restartAtMs = millis() + 350;
     });
 
-    // OTA Firmware Update Endpoint
-    _server.on("/update", HTTP_POST, [this]() {
-        _power.recordUserActivity();
-        _server.sendHeader("Connection", "close");
-        _server.send(200, "text/plain", (Update.hasError()) ? "FAIL" : "OK");
-        delay(500);
-        ESP.restart();
-    }, [this]() {
-        HTTPUpload& upload = _server.upload();
-        if (upload.status == UPLOAD_FILE_START) {
+    // Async OTA Firmware Update
+    _server.on(
+        "/update",
+        HTTP_POST,
+        [this](AsyncWebServerRequest* request) {
             _power.recordUserActivity();
-            Serial.printf("[OTA] Starting firmware update: %s\n", upload.filename.c_str());
-            if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-                Update.printError(Serial);
+            bool ok = !Update.hasError();
+            AsyncWebServerResponse* res = request->beginResponse(ok ? 200 : 500, "text/plain", ok ? "OK" : "FAIL");
+            res->addHeader("Connection", "close");
+            request->send(res);
+            if (ok) {
+                _restartPending = true;
+                _restartAtMs = millis() + 500;
             }
-        } else if (upload.status == UPLOAD_FILE_WRITE) {
+        },
+        [this](AsyncWebServerRequest* request,
+               const String& filename,
+               size_t index,
+               uint8_t* data,
+               size_t len,
+               bool final) {
             _power.recordUserActivity();
-            if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
-                Update.printError(Serial);
+            if (index == 0) {
+                Serial.printf("[OTA] Starting firmware update: %s\n", filename.c_str());
+                if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+                    Update.printError(Serial);
+                }
             }
-        } else if (upload.status == UPLOAD_FILE_END) {
-            if (Update.end(true)) {
-                Serial.printf("[OTA] Update Success! Size: %u bytes\n", upload.totalSize);
-            } else {
-                Update.printError(Serial);
+            if (!Update.hasError() && len > 0) {
+                if (Update.write(data, len) != len) {
+                    Update.printError(Serial);
+                }
             }
+            if (final) {
+                if (Update.end(true)) {
+                    Serial.printf("[OTA] Update Success! Total: %u bytes\n", index + len);
+                } else {
+                    Update.printError(Serial);
+                }
+            }
+        });
+
+    _server.onNotFound([](AsyncWebServerRequest* request) {
+        if (request->method() == HTTP_OPTIONS) {
+            request->send(200);
+        } else {
+            request->send(404, "text/plain", "Not Found");
         }
-    });
-
-    _server.onNotFound([this]() {
-        _server.send(404, "text/plain", "Not Found");
     });
 }
 
 void WebServerManager::setupWebSocket() {
-    _ws.onEvent([this](uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
-        handleWebSocketEvent(num, type, payload, length);
+    _ws.onEvent([this](AsyncWebSocket* server,
+                       AsyncWebSocketClient* client,
+                       AwsEventType type,
+                       void* arg,
+                       uint8_t* data,
+                       size_t len) {
+        handleWebSocketEvent(server, client, type, arg, data, len);
     });
+    _server.addHandler(&_ws);
 }
 
-void WebServerManager::handleWebSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
-    switch (type) {
-        case WStype_CONNECTED: {
-            _power.recordUserActivity();
-            IPAddress ip = _ws.remoteIP(num);
-            Serial.printf("[WS] Client #%u connected from %s\n", num, ip.toString().c_str());
-            break;
+void WebServerManager::handleWebSocketEvent(AsyncWebSocket* server,
+                                            AsyncWebSocketClient* client,
+                                            AwsEventType type,
+                                            void* arg,
+                                            uint8_t* data,
+                                            size_t len) {
+    if (type == WS_EVT_CONNECT) {
+        _power.recordUserActivity();
+        Serial.printf("[WS] Client #%u connected from %s\n", client->id(), client->remoteIP().toString().c_str());
+    } else if (type == WS_EVT_DISCONNECT) {
+        Serial.printf("[WS] Client #%u disconnected\n", client->id());
+    } else if (type == WS_EVT_DATA) {
+        AwsFrameInfo* info = static_cast<AwsFrameInfo*>(arg);
+        if (!info->final || info->index != 0 || info->len != len || info->opcode != WS_TEXT) {
+            return;
         }
-        case WStype_DISCONNECTED:
-            Serial.printf("[WS] Client #%u disconnected\n", num);
-            break;
-        case WStype_TEXT: {
-            _power.recordUserActivity();
-            JsonDocument doc;
-            DeserializationError err = deserializeJson(doc, payload, length);
-            if (err) return;
+        _power.recordUserActivity();
 
-            const char* cmd = doc["cmd"] | "";
+        JsonDocument doc;
+        if (deserializeJson(doc, data, len)) return;
+        const char* cmd = doc["cmd"] | "";
 
-            if (strcmp(cmd, "get_status") == 0) {
-                JsonDocument resDoc;
-                SystemDiagnostics::serializeStatusJson(resDoc, _engine, _power, _storage, _config);
-                String res;
-                serializeJson(resDoc, res);
-                _ws.sendTXT(num, res);
-            } else if (strcmp(cmd, "draw") == 0) {
-                JsonArray arr = doc["buffer"].as<JsonArray>();
-                uint8_t buf[8];
-                for (int i = 0; i < 8; i++) {
-                    buf[i] = (i < arr.size()) ? arr[i].as<uint8_t>() : 0;
-                }
-                _engine.setStaticFrame(buf);
-            } else if (strcmp(cmd, "brightness") == 0) {
-                uint8_t b = doc["value"] | 5;
-                _engine.getDriver().setBrightness(b);
-            } else if (strcmp(cmd, "set_anim") == 0) {
-                const char* id = doc["id"] | "";
-                _engine.playBuiltinById(id);
+        if (strcmp(cmd, "get_status") == 0) {
+            client->text(buildStatusJson());
+        } else if (strcmp(cmd, "draw") == 0) {
+            JsonArray arr = doc["buffer"].as<JsonArray>();
+            uint8_t buf[8];
+            for (int i = 0; i < 8; i++) {
+                buf[i] = (i < arr.size()) ? arr[i].as<uint8_t>() : 0;
             }
-            break;
+            lock();
+            _engine.setStaticFrame(buf);
+            unlock();
+        } else if (strcmp(cmd, "brightness") == 0) {
+            uint8_t b = doc["value"] | 5;
+            lock();
+            _engine.getDriver().setBrightness(b);
+            unlock();
+        } else if (strcmp(cmd, "set_anim") == 0) {
+            const char* id = doc["id"] | "";
+            lock();
+            _engine.playBuiltinById(id);
+            unlock();
         }
-        default:
-            break;
     }
 }
 
 void WebServerManager::update() {
-    _server.handleClient();
-    _ws.loop();
+    _ws.cleanupClients();
 
-    // Broadcast frame/status to active WebSocket clients every 150ms if clients exist
-    if (_ws.connectedClients() > 0) {
+    if (_restartPending && (long)(millis() - _restartAtMs) >= 0) {
+        _restartPending = false;
+        ESP.restart();
+    }
+
+    if (_ws.count() > 0 && _ws.availableForWriteAll()) {
         unsigned long now = millis();
         if (now - _lastBroadcastTime >= 150) {
             _lastBroadcastTime = now;
@@ -408,11 +470,6 @@ void WebServerManager::update() {
 }
 
 void WebServerManager::broadcastStatus() {
-    if (_ws.connectedClients() == 0) return;
-    JsonDocument doc;
-    SystemDiagnostics::serializeStatusJson(doc, _engine, _power, _storage, _config);
-    String res;
-    serializeJson(doc, res);
-    _ws.broadcastTXT(res);
+    if (_ws.count() == 0 || !_ws.availableForWriteAll()) return;
+    _ws.textAll(buildStatusJson());
 }
-

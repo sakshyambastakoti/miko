@@ -75,7 +75,7 @@ void WiFiManager::startStation() {
         if (MDNS.begin(MIKO_MDNS_NAME)) {
             Serial.printf("[mDNS] Responder started: http://%s.local\n", MIKO_MDNS_NAME);
             MDNS.addService("http", "tcp", 80);
-            MDNS.addService("ws", "tcp", 81);
+            MDNS.addService("ws", "tcp", 80);
         }
     } else {
         Serial.println("[WiFi] Connection failed! Starting fallback AP...");
@@ -127,7 +127,15 @@ String WiFiManager::getIpAddress() const {
 }
 
 String WiFiManager::scanNetworksJson() {
-    int n = WiFi.scanNetworks();
+    int n = WiFi.scanComplete();
+    if (n == WIFI_SCAN_FAILED) {
+        WiFi.scanNetworks(true);
+        return "{\"scanning\":true}";
+    }
+    if (n == WIFI_SCAN_RUNNING) {
+        return "{\"scanning\":true}";
+    }
+
     JsonDocument doc;
     JsonArray arr = doc.to<JsonArray>();
 

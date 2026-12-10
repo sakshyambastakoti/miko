@@ -36,7 +36,7 @@
 
 // Button Timings (milliseconds)
 #define BTN_DEBOUNCE_MS         50
-#define BTN_DOUBLE_CLICK_MS     350
+#define BTN_DOUBLE_CLICK_MS     380
 #define BTN_LONG_PRESS_MS       1800
 
 // Battery Monitoring Defaults
@@ -57,7 +57,8 @@ enum DisplayMode {
     MODE_TEXT = 2,       // Scrolling text message
     MODE_RANDOM = 3,     // Randomly cycles through animations
     MODE_STATIC = 4,     // Single static 8x8 frame (e.g. live editor)
-    MODE_OFF = 5         // Display sleeping / power saving
+    MODE_OFF = 5,        // Display sleeping / power saving
+    MODE_TIMER = 6       // Sand hourglass countdown timer
 };
 
 // Device Configuration Struct

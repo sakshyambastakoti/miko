@@ -32,5 +32,8 @@ public:
 
 private:
     bool _fsMounted;
+    size_t _cachedTotalBytes;
+    size_t _cachedUsedBytes;
+    void refreshStats();
 };
 

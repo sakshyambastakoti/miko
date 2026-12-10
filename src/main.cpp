@@ -70,7 +70,7 @@ void setup() {
   // Initialize Physical Button with Interactions
   button.begin();
 
-  // 1. Single Click: Next Animation in active mode
+  // 1. Single Click: Next Animation (or restart sand timer if in Timer mode)
   button.onSingleClick([]() {
     power.recordUserActivity();
     setStatusLed(true, 0, 50, 80);
@@ -78,6 +78,10 @@ void setup() {
     if (engine.getMode() == MODE_OFF) {
       // Wake up display
       engine.setMode(MODE_LIBRARY);
+    } else if (engine.getMode() == MODE_TIMER) {
+      // Flip / restart sand hourglass timer (12 grains x 2s = 24s)
+      engine.startTimer(24);
+      Serial.println("[Button] Sand Timer restarted (24s)");
     } else {
       engine.nextAnimation();
       Serial.printf("[Button] Next Animation -> %s\n",
@@ -114,17 +118,36 @@ void setup() {
     setStatusLed(false);
   });
 
-  // 3. Long Press (>1.8s): Toggle SoftAP Mode
+  // 3. Triple Click: Sand Time Clock (Hourglass) Timer Mode (1 grain / 2s)
+  button.onTripleClick([]() {
+    power.recordUserActivity();
+    setStatusLed(true, 80, 35, 0);
+    engine.startTimer(24);
+    Serial.println("[Button] Triple Click -> Sand Timer Mode (24s, 1 grain/2s)");
+    delay(100);
+    setStatusLed(false);
+  });
+
+  // 4. Long Press (>1.8s): Toggle Wi-Fi Portal & Display Animated Wi-Fi Symbol
   button.onLongPress([]() {
     power.recordUserActivity();
     Serial.println("[Button] Long Press detected! Toggling Wi-Fi AP...");
     wifiMgr.toggleAp();
 
-    // Matrix feedback: Flash all pixels briefly
-    uint8_t flash[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    display.writeBuffer(flash);
-    delay(200);
-    engine.setMode(MODE_LIBRARY);
+    if (wifiMgr.isApActive()) {
+      setStatusLed(true, 0, 35, 90);
+      engine.playBuiltinById("wifi_portal");
+      Serial.printf("[WiFi AP] Portal open -> SSID: %s (192.168.4.1)\n",
+                    wifiMgr.getApSsid().c_str());
+      delay(150);
+      setStatusLed(false);
+    } else {
+      // Brief AP-off X indicator before returning to Library playback
+      uint8_t offIcon[8] = {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81};
+      display.writeBuffer(offIcon);
+      delay(250);
+      engine.setMode(MODE_LIBRARY);
+    }
   });
 
   // Initialize Wireless Connectivity (AP / Station)
@@ -142,24 +165,28 @@ void setup() {
 }
 
 void loop() {
+  webServer.lock();
+
   // 1. Non-blocking button polling & event dispatch
   button.update();
 
   // 2. Non-blocking display animation frame refresh
   engine.update();
 
-  // 3. Battery voltage & power management update
-  power.update();
-
-  // 4. Wi-Fi connection monitor & auto-reconnect
-  wifiMgr.update();
-
-  // 5. Web server & real-time WebSocket requests
-  webServer.update();
-
-  // 6. Check automatic sleep timeout
+  // 3. Check automatic sleep timeout
   if (power.isSleepTimeoutReached() && engine.getMode() != MODE_OFF) {
     Serial.println("[Power] Inactivity timeout reached. Entering sleep mode.");
     engine.setMode(MODE_OFF);
   }
+
+  webServer.unlock();
+
+  // 4. Battery voltage & power management update
+  power.update();
+
+  // 5. Wi-Fi connection monitor & auto-reconnect
+  wifiMgr.update();
+
+  // 6. WebSocket cleanup, periodic status push, and deferred restart
+  webServer.update();
 }

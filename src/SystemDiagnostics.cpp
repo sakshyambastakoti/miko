@@ -61,6 +61,9 @@ void SystemDiagnostics::serializeStatusJson(JsonDocument& doc,
     doc["flipH"] = config.flipHorizontal;
     doc["flipV"] = config.flipVertical;
     doc["isPowered"] = engine.getDriver().isPowered();
+    if (engine.getMode() == MODE_TIMER) {
+        doc["timerRemaining"] = engine.getTimerRemainingSeconds();
+    }
 
     // Battery
     JsonObject bat = doc["battery"].to<JsonObject>();

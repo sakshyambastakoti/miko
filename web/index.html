@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" id="metaTheme" content="#0a0a0a">
+<title>MIKO — Matrix Command Studio</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.ico">
+<script>
+(function(){try{var t=localStorage.getItem('miko_theme')||'dark';document.documentElement.setAttribute('data-theme',t);var m=document.getElementById('metaTheme');if(m)m.content=t==='light'?'#e7e5d6':'#0a0a0a';}catch(e){}})();
+</script>
+<style>
+:root,[data-theme="dark"]{
+  --bg-primary:#0a0a0a;
+  --bg-secondary:#050505;
+  --bg-card:#121212;
+  --bg-card-hover:#181818;
+  --bg-input:#050505;
+  --border-subtle:rgba(255,255,255,.08);
+  --border-color:rgba(255,255,255,.15);
+  --border-frame:rgba(255,255,255,.24);
+  --border-active:#ffffff;
+  --text-main:#ffffff;
+  --text-secondary:#d4d4d8;
+  --text-muted:#88888e;
+  --btn-primary-bg:#ffffff;
+  --btn-primary-text:#000000;
+  --btn-primary-hover:#e4e4e7;
+  --dot-grid:rgba(255,255,255,.09);
+  --nothing-red:#e60000;
+  --led-on:#ff0505;
+  --led-hi:#ff6b6b;
+  --led-off:#0f0a0b;
+  --led-glow:rgba(255,0,0,.88);
+  --bezel-bg:#020203;
+  --bezel-border:rgba(255,0,0,.24);
+  --pod-shadow:0 12px 32px rgba(0,0,0,.82);
+}
+[data-theme="light"]{
+  --bg-primary:#e7e5d6;
+  --bg-secondary:#eeece1;
+  --bg-card:#f4f2e8;
+  --bg-card-hover:#faf9f3;
+  --bg-input:#ffffff;
+  --border-subtle:rgba(0,0,0,.08);
+  --border-color:rgba(0,0,0,.16);
+  --border-frame:rgba(0,0,0,.26);
+  --border-active:#000000;
+  --text-main:#000000;
+  --text-secondary:#27272a;
+  --text-muted:#52525b;
+  --btn-primary-bg:#000000;
+  --btn-primary-text:#e7e5d6;
+  --btn-primary-hover:#27272a;
+  --dot-grid:rgba(0,0,0,.1);
+  --nothing-red:#d71921;
+  --led-on:#ff0505;
+  --led-hi:#ff6b6b;
+  --led-off:#0f0a0b;
+  --led-glow:rgba(255,0,0,.88);
+  --bezel-bg:#030304;
+  --bezel-border:rgba(0,0,0,.6);
+  --pod-shadow:0 14px 32px rgba(0,0,0,.32);
+}
+:root{
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+
+/* Strict Sharp Edges on All Architectural Elements */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border-radius:0!important;-webkit-tap-highlight-color:transparent}
+html,body{
+  min-height:100%;background-color:var(--bg-primary);color:var(--text-main);
+  font-family:var(--sans);font-size:14px;line-height:1.45;
+  background-image:radial-gradient(var(--dot-grid) 1px,transparent 1px);
+  background-size:24px 24px;-webkit-font-smoothing:antialiased;
+  transition:background-color .16s,color .16s;
+}
+button,input,select{font:inherit;color:inherit}
+
+/* 1. Sticky Blur Top Header */
+.navbar{
+  position:sticky;top:0;z-index:300;height:54px;width:100%;
+  padding:0 10px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:rgba(10,10,10,.72);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border-color);
+}
+[data-theme="light"] .navbar{background:rgba(231,229,214,.8)}
+
+.logo-area{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-badge{
+  width:30px;height:30px;flex-shrink:0;background:var(--bezel-bg);
+  border:1px solid var(--border-frame);padding:5px;
+  display:grid;grid-template-columns:1fr 1fr;gap:3px;
+}
+.brand-badge i{display:block;background:var(--led-on);box-shadow:0 0 6px var(--led-glow);border-radius:50%!important}
+.brand-badge i:nth-child(2){opacity:.25;box-shadow:none}
+.logo-title-row{display:flex;align-items:center;gap:6px}
+.logo-title-row h1{
+  font-family:var(--mono);font-size:1rem;font-weight:800;
+  letter-spacing:.16em;text-transform:uppercase;line-height:1;
+}
+.admin-tag{
+  display:none;font-family:var(--mono);font-size:.58rem;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;padding:2px 5px;
+  background:var(--bg-card);color:var(--text-muted);border:1px solid var(--border-subtle);
+}
+.logo-sub{display:none;font-family:var(--mono);font-size:.6rem;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
+@media(min-width:480px){.admin-tag,.logo-sub{display:block}}
+
+.nav-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.status-pill{
+  height:30px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;
+  background:var(--bg-card);border:1px solid var(--border-color);
+  font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.05em;
+  font-variant-numeric:tabular-nums;
+}
+.pulse-dot{width:6px;height:6px;background:var(--text-muted);flex-shrink:0}
+.pulse-dot.on{background:var(--nothing-red);box-shadow:0 0 8px var(--led-glow)}
+
+.theme-btn{
+  height:30px;padding:0 8px;display:inline-flex;align-items:center;gap:5px;
+  background:var(--bg-card);border:1px solid var(--border-color);
+  color:var(--text-main);font-family:var(--mono);font-size:.68rem;font-weight:700;
+  letter-spacing:.06em;cursor:pointer;transition:all .14s;
+}
+.theme-btn:hover{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--border-active)}
+.theme-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+#themeLabel{display:none}
+@media(min-width:420px){#themeLabel{display:inline}}
+
+/* 2. Floating Tactile Sidewise Rail + Main Content */
+.app-layout{display:flex;min-height:calc(100dvh - 54px);width:100%;position:relative}
+.sidebar-menu{
+  width:56px;position:fixed;top:54px;left:0;bottom:0;z-index:200;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8px 0;background:transparent;pointer-events:none;
+}
+.sidebar-pod{
+  pointer-events:auto;width:44px;padding:5px 4px;
+  background:var(--bg-card);border:1px solid var(--border-frame);
+  box-shadow:var(--pod-shadow);display:flex;flex-direction:column;align-items:center;gap:3px;
+}
+.pod-div{width:22px;height:1px;background:var(--border-subtle);margin:2px 0}
+.rail-btn{
+  position:relative;width:34px;height:38px;border:1px solid transparent;
+  background:transparent;color:var(--text-muted);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  transition:all .12s;
+}
+.rail-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.85;flex-shrink:0}
+.rail-btn span{font-family:var(--mono);font-size:.46rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1}
+.rail-btn:hover{background:var(--bg-card-hover);color:var(--text-main);border-color:var(--border-color)}
+.rail-btn.active{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--border-active)}
+.rail-btn.active::after{
+  content:"";position:absolute;top:3px;right:3px;width:4px;height:4px;
+  background:var(--nothing-red);box-shadow:0 0 6px var(--led-glow);
+}
+
+.main-content{flex:1;margin-left:56px;min-width:0;padding:12px 10px 28px}
+@media(min-width:680px){
+  .sidebar-menu{width:74px}
+  .sidebar-pod{width:54px;padding:8px 5px;gap:5px}
+  .rail-btn{width:42px;height:44px;gap:3px}
+  .rail-btn svg{width:17px;height:17px}
+  .rail-btn span{font-size:.5rem}
+  .main-content{margin-left:74px;padding:22px 24px 40px}
+}
+.container{max-width:880px;margin:0 auto}
+
+.tab{display:none}
+.tab.active{display:block;animation:fade .14s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* Section Header (HAWA Style) */
+.sec-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:8px;
+  padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--border-color);
+}
+.sec-index{display:block;font-family:var(--mono);font-size:.63rem;font-weight:700;color:var(--nothing-red);letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
+.sec-title{font-family:var(--mono);font-size:1.05rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1.1}
+.sec-badge{
+  font-family:var(--mono);font-size:.64rem;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;padding:4px 8px;border:1px solid var(--nothing-red);
+  color:var(--nothing-red);background:var(--bg-card);white-space:nowrap;
+}
+
+/* Grid & Cards */
+.grid-2{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:720px){.grid-2{grid-template-columns:1.05fr .95fr;gap:14px}}
+
+.card{
+  background:var(--bg-card);border:1px solid var(--border-color);
+  padding:13px;margin-bottom:12px;
+}
+.card-h{
+  font-family:var(--mono);font-size:.68rem;font-weight:700;color:var(--text-muted);
+  text-transform:uppercase;letter-spacing:.1em;
+  padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid var(--border-subtle);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-h b{color:var(--text-main)}
+
+/* Physical 8x8 Red OLED / MAX7219 Matrix Bezel */
+.matrix-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin:2px 0 8px}
+.bezel{
+  padding:11px;background:var(--bezel-bg);
+  border:1px solid var(--bezel-border);
+  box-shadow:inset 0 0 14px #000,var(--pod-shadow);
+  display:grid;grid-template-columns:repeat(8,1fr);gap:5px;
+  touch-action:none;user-select:none;
+}
+.led{
+  width:24px;height:24px;border-radius:50%!important;
+  background:var(--led-off);
+  cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.035),inset 0 1px 2px rgba(0,0,0,.95);
+  transition:background .04s,box-shadow .04s;
+}
+@media(min-width:410px){.led{width:28px;height:28px}}
+@media(min-width:560px){.bezel{gap:6px;padding:14px}.led{width:32px;height:32px}}
+.led.on{
+  background:radial-gradient(circle at 50% 50%,#ff6666 0%,#ff0808 26%,#e20000 66%,#8a0000 100%);
+  box-shadow:
+    0 0 3px #ff1a1a,
+    0 0 9px var(--led-glow),
+    0 0 20px rgba(255,0,0,.52),
+    0 0 32px rgba(210,0,0,.24);
+}
+.anim-title{font-family:var(--mono);font-size:.86rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+
+/* Tactile Industrial Buttons */
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.row-stretch{display:flex;gap:6px}
+.row-stretch>.btn{flex:1}
+.btn{
+  background:var(--bg-secondary);color:var(--text-main);
+  border:1px solid var(--border-frame);
+  padding:9px 11px;font-family:var(--mono);font-size:.73rem;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:all .12s;min-height:36px;
+}
+.btn:hover{background:var(--bg-card-hover);border-color:var(--border-active)}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--btn-primary-bg)}
+.btn-primary:hover{background:var(--btn-primary-hover);border-color:var(--btn-primary-hover)}
+.btn-red{background:var(--nothing-red);color:#ffffff;border-color:var(--nothing-red)}
+.btn-red:hover{background:#ef1d26;border-color:#ef1d26}
+.btn-sm{padding:6px 9px;font-size:.69rem;min-height:32px}
+
+/* Forms & Sliders */
+.fg{margin-bottom:12px}
+.fg:last-child{margin-bottom:0}
+.fg label{display:block;font-family:var(--mono);font-size:.66rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;font-weight:700}
+.fc{
+  width:100%;background:var(--bg-input);border:1px solid var(--border-color);
+  color:var(--text-main);padding:9px 10px;font-size:.85rem;min-height:38px;
+  transition:border-color .12s;
+}
+.fc:focus{outline:none;border-color:var(--border-active)}
+.slider-row{display:flex;align-items:center;gap:10px}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;flex:1;height:4px;
+  background:var(--border-frame);outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:14px;height:20px;
+  background:var(--nothing-red);border:1px solid var(--border-active);cursor:pointer;
+}
+input[type=range]::-moz-range-thumb{
+  width:14px;height:20px;background:var(--nothing-red);border:1px solid var(--border-active);cursor:pointer;
+}
+.sval{min-width:46px;text-align:right;font-family:var(--mono);font-weight:800;font-size:.78rem;color:var(--nothing-red);font-variant-numeric:tabular-nums}
+
+.check{display:inline-flex;align-items:center;gap:8px;font-size:.82rem!important;color:var(--text-main)!important;text-transform:none!important;font-family:var(--sans)!important;letter-spacing:0!important;cursor:pointer}
+.check input{
+  -webkit-appearance:none;appearance:none;width:16px;height:16px;flex-shrink:0;
+  border:1px solid var(--border-frame);background:var(--bg-input);
+  display:grid;place-content:center;cursor:pointer;
+}
+.check input:checked{background:var(--nothing-red);border-color:var(--nothing-red)}
+.check input:checked::after{content:"";width:7px;height:7px;background:#fff}
+
+/* Telemetry Rows */
+.stat{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border-subtle);font-size:.8rem}
+.stat:last-child{border-bottom:none;padding-bottom:0}
+.stat span{font-family:var(--mono);font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+.stat b{font-family:var(--mono);font-weight:700;color:var(--text-main);font-variant-numeric:tabular-nums}
+
+/* Animation Timeline */
+.timeline{
+  display:flex;gap:6px;overflow-x:auto;padding:8px;
+  background:var(--bg-input);border:1px solid var(--border-color);
+  margin-bottom:12px;min-height:74px;align-items:center;
+}
+.thumb{
+  flex-shrink:0;padding:4px;background:var(--bezel-bg);
+  border:1px solid var(--border-color);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+}
+.thumb.active{border-color:var(--nothing-red);box-shadow:0 0 0 1px var(--nothing-red)}
+.thumb canvas{width:38px;height:38px;image-rendering:pixelated}
+.thumb span{font-family:var(--mono);font-size:.6rem;color:#a1a1aa}
+
+/* Library Cards */
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px}
+.lib-card{
+  background:var(--bg-secondary);border:1px solid var(--border-color);
+  padding:10px;text-align:left;cursor:pointer;transition:all .12s;
+}
+.lib-card:hover{border-color:var(--border-active);background:var(--bg-card-hover)}
+.lib-name{font-size:.8rem;font-weight:700;margin-bottom:3px}
+.lib-meta{font-family:var(--mono);font-size:.64rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+
+/* Progress, Output & Toast */
+.pbar{width:100%;height:8px;background:var(--bg-input);border:1px solid var(--border-color);overflow:hidden;margin:10px 0}
+.pfill{height:100%;width:0%;background:var(--nothing-red);transition:width .16s}
+.mono-out{
+  margin-top:10px;padding:9px 10px;background:var(--bg-input);border:1px solid var(--border-color);
+  font-family:var(--mono);font-size:.73rem;color:var(--nothing-red);
+  word-break:break-all;text-align:center;display:none;
+}
+.toast{
+  position:fixed;bottom:14px;right:14px;z-index:350;
+  background:var(--btn-primary-bg);color:var(--btn-primary-text);
+  border:1px solid var(--border-active);padding:8px 12px;
+  font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  box-shadow:var(--pod-shadow);opacity:0;transform:translateY(6px);
+  pointer-events:none;transition:opacity .15s,transform .15s;
+}
+.toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="logo-area">
+    <div class="brand-badge"><i></i><i></i><i></i><i></i></div>
+    <div>
+      <div class="logo-title-row">
+        <h1>MIKO</h1>
+        <span class="admin-tag">KEYCHAIN OS</span>
+      </div>
+      <div class="logo-sub">8×8 LED MATRIX CONTROLLER</div>
+    </div>
+  </div>
+  <div class="nav-actions">
+    <div class="status-pill"><span id="wsDot" class="pulse-dot"></span><span id="wsTxt">SYNC</span></div>
+    <div class="status-pill">BAT <b id="headBat">--%</b></div>
+    <button type="button" class="theme-btn" onclick="toggleTheme()" aria-label="Toggle Theme">
+      <svg id="themeIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <span id="themeLabel">LIGHT</span>
+    </button>
+  </div>
+</header>
+
+<div class="app-layout">
+  <!-- Floating Tactile Sidewise Rail -->
+  <aside class="sidebar-menu" aria-label="Navigation">
+    <nav class="sidebar-pod">
+      <button class="rail-btn active" data-tab="dashboard" onclick="switchTab('dashboard')" title="Dashboard">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="rail-btn" data-tab="editor" onclick="switchTab('editor')" title="Pixel Editor">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5l4 4L7 21H3v-4L16.5 3.5z"/></svg>
+        <span>Draw</span>
+      </button>
+      <div class="pod-div"></div>
+      <button class="rail-btn" data-tab="studio" onclick="switchTab('studio')" title="Animation Studio">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14"/><path d="M8 5v14M16 5v14"/></svg>
+        <span>Frame</span>
+      </button>
+      <button class="rail-btn" data-tab="messages" onclick="switchTab('messages')" title="Message Center">
+        <svg viewBox="0 0 24 24"><path d="M21 15H7l-4 4V4h18v11z"/></svg>
+        <span>Text</span>
+      </button>
+      <button class="rail-btn" data-tab="library" onclick="switchTab('library')" title="Library">
+        <svg viewBox="0 0 24 24"><path d="M4 19h16V4H4v15z"/><path d="M9 4v15"/></svg>
+        <span>Lib</span>
+      </button>
+      <div class="pod-div"></div>
+      <button class="rail-btn" data-tab="settings" onclick="switchTab('settings')" title="Settings">
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+        <span>Cfg</span>
+      </button>
+      <button class="rail-btn" data-tab="ota" onclick="switchTab('ota')" title="OTA Update">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4H3v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>OTA</span>
+      </button>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="container">
+      <!-- 01 // DASHBOARD -->
+      <section id="tab-dashboard" class="tab active">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 01</span>
+            <h2 class="sec-title">LIVE MATRIX</h2>
+          </div>
+          <span id="dashModeBadge" class="sec-badge">LIBRARY</span>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-h"><span>HARDWARE MIRROR</span><b id="dashFrameInfo">01 / 04</b></div>
+            <div class="matrix-wrap">
+              <div id="dashMatrix" class="bezel"></div>
+              <div class="anim-title" id="dashAnimName">BEATING HEART</div>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn btn-sm" onclick="apiControl({prev:true})">Prev</button>
+              <button class="btn btn-red btn-sm" id="btnPlayPause" onclick="togglePlayPause()">Pause</button>
+              <button class="btn btn-sm" onclick="apiControl({next:true})">Next</button>
+              <button class="btn btn-sm" id="btnPower" onclick="togglePower()">Sleep</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-h"><span>DISPLAY PARAMS</span><span>MAX7219</span></div>
+              <div class="fg">
+                <label>Brightness Level (0–15)</label>
+                <div class="slider-row">
+                  <input type="range" id="dashBrightness" min="0" max="15" value="5" oninput="setBrightness(this.value)">
+                  <div id="brightVal" class="sval">5</div>
+                </div>
+              </div>
+              <div class="fg">
+                <label>Speed Multiplier</label>
+                <div class="slider-row">
+                  <input type="range" id="dashSpeed" min="0.25" max="3.0" step="0.25" value="1.0" oninput="setSpeed(this.value)">
+                  <div id="speedVal" class="sval">1.0x</div>
+                </div>
+              </div>
+              <div class="row-stretch">
+                <button class="btn btn-primary btn-sm" onclick="apiControl({mode:0})">Library</button>
+                <button class="btn btn-sm" onclick="apiControl({mode:3})">Random</button>
+                <button class="btn btn-sm" onclick="apiControl({mode:6,timerSec:24})">Sand Timer</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h"><span>NODE TELEMETRY</span><b id="telName">MIKO</b></div>
+              <div class="stat"><span>Battery</span><b id="telBat">-- V (--%)</b></div>
+              <div class="stat"><span>Network</span><b id="telSsid">--</b></div>
+              <div class="stat"><span>IP Addr</span><b id="telIp">--</b></div>
+              <div class="stat"><span>Uptime</span><b id="telUptime">00:00:00</b></div>
+              <div class="stat"><span>Free Heap</span><b id="telHeap">-- KB</b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 // PIXEL EDITOR -->
+      <section id="tab-editor" class="tab">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 02</span>
+            <h2 class="sec-title">PIXEL EDITOR</h2>
+          </div>
+          <span class="sec-badge">LIVE SYNC</span>
+        </div>
+        <div class="card">
+          <div class="matrix-wrap">
+            <div id="editorMatrix" class="bezel"></div>
+          </div>
+          <div class="row" style="margin:12px 0">
+            <button class="btn btn-sm" onclick="editorClear()">Clear</button>
+            <button class="btn btn-sm" onclick="editorFill()">Fill</button>
+            <button class="btn btn-sm" onclick="editorInvert()">Invert</button>
+            <button class="btn btn-sm" onclick="editorShift(0,-1)">Up</button>
+            <button class="btn btn-sm" onclick="editorShift(0,1)">Down</button>
+            <button class="btn btn-sm" onclick="editorShift(-1,0)">Left</button>
+            <button class="btn btn-sm" onclick="editorShift(1,0)">Right</button>
+            <button class="btn btn-sm" onclick="editorMirrorH()">Flip H</button>
+            <button class="btn btn-sm" onclick="editorMirrorV()">Flip V</button>
+          </div>
+          <div class="row-stretch">
+            <button class="btn btn-red" onclick="editorSendLive()">Push Matrix</button>
+            <button class="btn btn-primary" onclick="editorExportHex()">Copy Hex</button>
+          </div>
+          <div id="hexOutput" class="mono-out"></div>
+        </div>
+      </section>
+
+      <!-- 03 // ANIMATION STUDIO -->
+      <section id="tab-studio" class="tab">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 03</span>
+            <h2 class="sec-title">ANIMATION STUDIO</h2>
+          </div>
+          <span class="sec-badge">16 FRAMES MAX</span>
+        </div>
+        <div class="card">
+          <div class="timeline" id="frameTimeline"></div>
+          <div class="row" style="margin-bottom:14px">
+            <button class="btn btn-sm" onclick="studioAddFrame()">+ Frame</button>
+            <button class="btn btn-sm" onclick="studioDuplicateFrame()">Clone</button>
+            <button class="btn btn-sm" onclick="studioDeleteFrame()">Delete</button>
+            <button class="btn btn-sm" onclick="studioMoveFrame(-1)">Move L</button>
+            <button class="btn btn-sm" onclick="studioMoveFrame(1)">Move R</button>
+          </div>
+          <div class="grid-2">
+            <div class="matrix-wrap">
+              <div id="studioMatrix" class="bezel"></div>
+            </div>
+            <div>
+              <div class="fg">
+                <label>Animation Name</label>
+                <input type="text" id="studioAnimName" class="fc" value="MyAnimation" maxlength="24">
+              </div>
+              <div class="fg">
+                <label>Frame Delay (ms)</label>
+                <input type="number" id="studioFrameDelay" class="fc" value="200" min="20" max="2000" step="10" onchange="updateSelectedFrameDelay(this.value)">
+              </div>
+              <div class="row-stretch" style="margin-top:14px">
+                <button class="btn btn-red" onclick="studioSaveToDevice()">Save &amp; Play</button>
+                <button class="btn btn-primary" onclick="studioExportJson()">Export JSON</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 // MESSAGE CENTER -->
+      <section id="tab-messages" class="tab">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 04</span>
+            <h2 class="sec-title">MESSAGE CENTER</h2>
+          </div>
+          <span class="sec-badge">8×8 SCROLL</span>
+        </div>
+        <div class="card">
+          <div class="fg">
+            <label>Text Payload</label>
+            <input type="text" id="msgText" class="fc" placeholder="Enter message..." value="HELLO MIKO!" maxlength="80">
+          </div>
+          <div class="fg">
+            <label>Scroll Step Delay (ms)</label>
+            <div class="slider-row">
+              <input type="range" id="msgSpeed" min="25" max="150" value="65" oninput="document.getElementById('msgSpeedVal').textContent=this.value+' ms'">
+              <div id="msgSpeedVal" class="sval">65 ms</div>
+            </div>
+          </div>
+          <div class="fg">
+            <label>Loop Count</label>
+            <select id="msgLoops" class="fc">
+              <option value="-1">Infinite Loop</option>
+              <option value="1">Play Once</option>
+              <option value="3">Play 3 Times</option>
+              <option value="5">Play 5 Times</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label>Presets</label>
+            <div class="row" style="justify-content:flex-start">
+              <button class="btn btn-sm" onclick="setMsgPreset('HELLO WORLD!')">Hello World</button>
+              <button class="btn btn-sm" onclick="setMsgPreset('I <3 YOU')">I &lt;3 You</button>
+              <button class="btn btn-sm" onclick="setMsgPreset('MIKO KEYCHAIN')">Miko Keychain</button>
+              <button class="btn btn-sm" onclick="setMsgPreset('LOW BATTERY')">Low Battery</button>
+            </div>
+          </div>
+          <button class="btn btn-red" style="width:100%" onclick="sendScrollMessage()">Scroll on Matrix</button>
+        </div>
+      </section>
+
+      <!-- 05 // LIBRARY -->
+      <section id="tab-library" class="tab">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 05</span>
+            <h2 class="sec-title">ANIMATION LIBRARY</h2>
+          </div>
+          <span class="sec-badge">16 BUILT-IN</span>
+        </div>
+        <div class="card">
+          <div class="card-h"><span>BUILT-IN PRESETS</span><span>FLASH</span></div>
+          <div class="lib-grid" id="builtinLibrary"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><span>USER SAVED</span><span>LITTLEFS</span></div>
+          <div class="lib-grid" id="customLibrary">
+            <div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:12px">No custom animations saved yet.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 06 // SETTINGS -->
+      <section id="tab-settings" class="tab">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 06</span>
+            <h2 class="sec-title">SYSTEM CONFIG</h2>
+          </div>
+          <span class="sec-badge">NVS / FS</span>
+        </div>
+        <div class="card">
+          <div class="card-h"><span>DISPLAY &amp; POWER</span></div>
+          <div class="fg">
+            <label>Device Name</label>
+            <input type="text" id="cfgDeviceName" class="fc" value="MIKO">
+          </div>
+          <div class="fg">
+            <label>Matrix Orientation</label>
+            <select id="cfgRotation" class="fc">
+              <option value="0">0° Standard</option>
+              <option value="90">90° Clockwise</option>
+              <option value="180">180° Inverted</option>
+              <option value="270">270° Counter-Clockwise</option>
+            </select>
+          </div>
+          <div class="fg" style="display:flex;gap:18px;flex-wrap:wrap">
+            <label class="check"><input type="checkbox" id="cfgFlipH"> Flip Horizontal</label>
+            <label class="check"><input type="checkbox" id="cfgFlipV"> Flip Vertical</label>
+          </div>
+          <div class="fg">
+            <label>Auto-Sleep Timeout (sec, 0 = off)</label>
+            <input type="number" id="cfgAutoSleep" class="fc" value="0" min="0" max="3600">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><span>WI-FI GATEWAY</span></div>
+          <div class="fg">
+            <button class="btn btn-sm" onclick="scanWifi()">Scan 2.4 GHz</button>
+            <select id="cfgWifiScanList" class="fc" style="margin-top:8px;display:none" onchange="document.getElementById('cfgWifiSsid').value=this.value"></select>
+          </div>
+          <div class="fg">
+            <label>Wi-Fi SSID</label>
+            <input type="text" id="cfgWifiSsid" class="fc" placeholder="Network SSID">
+          </div>
+          <div class="fg">
+            <label>Wi-Fi Password</label>
+            <input type="password" id="cfgWifiPass" class="fc" placeholder="Blank keeps existing">
+          </div>
+          <div class="fg">
+            <label>SoftAP Password (min 8 chars, optional)</label>
+            <input type="password" id="cfgApPass" class="fc" placeholder="Empty = open hotspot">
+          </div>
+          <div class="fg">
+            <label class="check"><input type="checkbox" id="cfgApAlwaysOn"> Keep Hotspot Active When Connected</label>
+          </div>
+          <button class="btn btn-primary" style="width:100%" onclick="saveSettings()">Save &amp; Reboot</button>
+        </div>
+      </section>
+
+      <!-- 07 // OTA -->
+      <section id="tab-ota" class="tab">
+        <div class="sec-head">
+          <div>
+            <span class="sec-index">MODULE // 07</span>
+            <h2 class="sec-title">OTA FIRMWARE</h2>
+          </div>
+          <span class="sec-badge">DUAL OTA</span>
+        </div>
+        <div class="card">
+          <div class="card-h"><span>BINARY DEPLOYMENT</span><span>.BIN</span></div>
+          <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:12px">Upload a compiled <code style="font-family:var(--mono)">firmware.bin</code> to update MIKO wirelessly.</p>
+          <div class="fg">
+            <input type="file" id="otaFile" accept=".bin" class="fc">
+          </div>
+          <div class="pbar" id="otaProgress" style="display:none"><div class="pfill" id="otaFill"></div></div>
+          <div id="otaStatus" style="font-family:var(--mono);font-size:.76rem;font-weight:700;margin:8px 0;color:var(--nothing-red)"></div>
+          <button class="btn btn-red" style="width:100%" onclick="uploadOtaFirmware()">Upload &amp; Flash</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const MODES=['LIBRARY','CUSTOM','TEXT','RANDOM','STATIC','OFF','TIMER'];
+let ws=null,currentTab='dashboard',isPlaying=true,isPowered=true;
+let dashLeds=[],editorLeds=[],studioLeds=[];
+let editorGrid=[0,0,0,0,0,0,0,0];
+let studioFrames=[{data:[0x3C,0x42,0xA5,0x81,0x81,0x99,0x42,0x3C],duration:250}];
+let selectedFrameIdx=0,painting=false,paintVal=1,speedTimer=null,brightTimer=null;
+
+function syncThemeUI(){
+  const t=document.documentElement.getAttribute('data-theme')||'dark';
+  const ic=document.getElementById('themeIcon'),lbl=document.getElementById('themeLabel'),m=document.getElementById('metaTheme');
+  if(m)m.content=t==='light'?'#e7e5d6':'#0a0a0a';
+  if(lbl)lbl.textContent=t==='light'?'DARK':'LIGHT';
+  ic.innerHTML=t==='light'
+    ?'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+    :'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+}
+
+function toggleTheme(){
+  const cur=document.documentElement.getAttribute('data-theme')||'dark';
+  const next=cur==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('miko_theme',next);}catch(e){}
+  syncThemeUI();
+}
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+function switchTab(id){
+  currentTab=id;
+  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.rail-btn').forEach(el=>el.classList.toggle('active',el.dataset.tab===id));
+  document.getElementById('tab-'+id).classList.add('active');
+  if(id==='library')loadLibraries();
+  if(id==='settings')loadSettings();
+}
+
+function buildGrid(id,arr,onPaint){
+  const el=document.getElementById(id);
+  el.innerHTML='';arr.length=0;
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const d=document.createElement('div');
+      d.className='led';
+      if(onPaint){
+        d.dataset.r=r;d.dataset.c=c;
+        d.onpointerdown=(e)=>{e.preventDefault();if(d.hasPointerCapture&&d.hasPointerCapture(e.pointerId))d.releasePointerCapture(e.pointerId);painting=true;paintVal=onPaint(r,c,null);};
+      }
+      el.appendChild(d);arr.push(d);
+    }
+  }
+  if(onPaint){
+    el.onpointermove=(e)=>{
+      if(!painting)return;
+      const target=document.elementFromPoint(e.clientX,e.clientY);
+      if(target&&target.parentElement===el&&target.dataset.r!==undefined){
+        onPaint(+target.dataset.r,+target.dataset.c,paintVal);
+      }
+    };
+  }
+}
+window.addEventListener('pointerup',()=>{painting=false;});
+
+function paintGrid(arr,buf){
+  let i=0;
+  for(let r=0;r<8;r++){
+    const row=buf[r]||0;
+    for(let c=0;c<8;c++)arr[i++].classList.toggle('on',(row&(1<<(7-c)))!==0);
+  }
+}
+
+function initWebSocket(){
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  ws=new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen=()=>{
+    document.getElementById('wsDot').classList.add('on');
+    document.getElementById('wsTxt').textContent='LIVE';
+    ws.send(JSON.stringify({cmd:'get_status'}));
+  };
+  ws.onclose=()=>{
+    document.getElementById('wsDot').classList.remove('on');
+    document.getElementById('wsTxt').textContent='RETRY';
+    setTimeout(initWebSocket,2000);
+  };
+  ws.onmessage=(evt)=>{
+    try{const d=JSON.parse(evt.data);if(d.version||d.matrixBuffer)handleStatus(d);}catch(e){}
+  };
+}
+
+function handleStatus(st){
+  if(st.battery){
+    document.getElementById('headBat').textContent=st.battery.percent+'%';
+    document.getElementById('telBat').textContent=`${st.battery.voltage}V (${st.battery.percent}%)`;
+  }
+  if(st.network){
+    document.getElementById('telSsid').textContent=st.network.connected?st.network.ssid:'Hotspot';
+    document.getElementById('telIp').textContent=st.network.ip;
+  }
+  if(st.system){
+    document.getElementById('telUptime').textContent=st.system.uptimeStr;
+    document.getElementById('telHeap').textContent=Math.round(st.system.freeHeap/1024)+' KB';
+  }
+  if(st.deviceName)document.getElementById('telName').textContent=st.deviceName;
+  if(st.mode!==undefined){
+    document.getElementById('dashModeBadge').textContent=MODES[st.mode]||'LIBRARY';
+    isPowered=st.isPowered!==false&&st.mode!==5;
+    document.getElementById('btnPower').textContent=isPowered?'Sleep':'Wake';
+  }
+  if(st.isPaused!==undefined){
+    isPlaying=!st.isPaused;
+    document.getElementById('btnPlayPause').textContent=isPlaying?'Pause':'Play';
+  }
+  if(st.brightness!==undefined){
+    document.getElementById('dashBrightness').value=st.brightness;
+    document.getElementById('brightVal').textContent=st.brightness;
+  }
+  if(st.speed!==undefined){
+    document.getElementById('dashSpeed').value=st.speed;
+    document.getElementById('speedVal').textContent=st.speed+'x';
+  }
+  if(st.modeName){
+    const rem=(st.mode===6&&st.timerRemaining!==undefined)?` · ${st.timerRemaining}S`:'';
+    document.getElementById('dashAnimName').textContent=st.modeName.toUpperCase()+rem;
+  }
+  if(st.frame!==undefined){
+    const f=String(st.frame+1).padStart(2,'0'),tot=String(st.totalFrames).padStart(2,'0');
+    document.getElementById('dashFrameInfo').textContent=`${f} / ${tot}`;
+  }
+  if(st.matrixBuffer&&currentTab==='dashboard')paintGrid(dashLeds,st.matrixBuffer);
+}
+
+function apiControl(payload){
+  fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(r=>r.json()).then(handleStatus).catch(()=>{});
+}
+
+function setBrightness(v){
+  document.getElementById('brightVal').textContent=v;
+  clearTimeout(brightTimer);
+  brightTimer=setTimeout(()=>{
+    if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd:'brightness',value:+v}));
+    else apiControl({brightness:+v});
+  },40);
+}
+
+function setSpeed(v){
+  document.getElementById('speedVal').textContent=v+'x';
+  clearTimeout(speedTimer);
+  speedTimer=setTimeout(()=>apiControl({speed:parseFloat(v)}),80);
+}
+
+function togglePlayPause(){isPlaying=!isPlaying;apiControl({pause:!isPlaying});}
+function togglePower(){apiControl({power:!isPowered});}
+
+/* Editor */
+function onEditorPaint(r,c,forced){
+  const bit=1<<(7-c);
+  const next=forced===null?((editorGrid[r]&bit)?0:1):forced;
+  if(next)editorGrid[r]|=bit;else editorGrid[r]&=~bit;
+  paintGrid(editorLeds,editorGrid);
+  editorSendLive();
+  return next;
+}
+function editorSendLive(){
+  if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd:'draw',buffer:editorGrid}));
+  else fetch('/api/display/live',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({buffer:editorGrid})});
+}
+function editorClear(){editorGrid=[0,0,0,0,0,0,0,0];paintGrid(editorLeds,editorGrid);editorSendLive();}
+function editorFill(){editorGrid=[255,255,255,255,255,255,255,255];paintGrid(editorLeds,editorGrid);editorSendLive();}
+function editorInvert(){editorGrid=editorGrid.map(b=>(~b)&255);paintGrid(editorLeds,editorGrid);editorSendLive();}
+function editorShift(dx,dy){
+  const t=[0,0,0,0,0,0,0,0];
+  for(let r=0;r<8;r++){const nr=r+dy;if(nr<0||nr>7)continue;t[nr]=dx>0?(editorGrid[r]>>dx):dx<0?((editorGrid[r]<<(-dx))&255):editorGrid[r];}
+  editorGrid=t;paintGrid(editorLeds,editorGrid);editorSendLive();
+}
+function editorMirrorH(){
+  editorGrid=editorGrid.map(b=>{let rev=0;for(let c=0;c<8;c++)if(b&(1<<c))rev|=(1<<(7-c));return rev;});
+  paintGrid(editorLeds,editorGrid);editorSendLive();
+}
+function editorMirrorV(){editorGrid.reverse();paintGrid(editorLeds,editorGrid);editorSendLive();}
+function editorExportHex(){
+  const s='{ '+editorGrid.map(b=>'0x'+b.toString(16).padStart(2,'0').toUpperCase()).join(', ')+' }';
+  const out=document.getElementById('hexOutput');out.style.display='block';out.textContent=s;
+  if(navigator.clipboard)navigator.clipboard.writeText(s).then(()=>toast('COPIED HEX')).catch(()=>{});
+}
+
+/* Animation Studio */
+function onStudioPaint(r,c,forced){
+  const f=studioFrames[selectedFrameIdx].data,bit=1<<(7-c);
+  const next=forced===null?((f[r]&bit)?0:1):forced;
+  if(next)f[r]|=bit;else f[r]&=~bit;
+  paintGrid(studioLeds,f);renderTimeline();
+  return next;
+}
+function renderTimeline(){
+  const t=document.getElementById('frameTimeline');t.innerHTML='';
+  studioFrames.forEach((f,i)=>{
+    const el=document.createElement('div');
+    el.className='thumb'+(i===selectedFrameIdx?' active':'');
+    el.onclick=()=>loadStudioFrame(i);
+    const cv=document.createElement('canvas');cv.width=8;cv.height=8;
+    const ctx=cv.getContext('2d');ctx.fillStyle='#020203';ctx.fillRect(0,0,8,8);ctx.fillStyle='#ff0808';
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(f.data[r]&(1<<(7-c)))ctx.fillRect(c,r,1,1);
+    const sp=document.createElement('span');sp.textContent='#'+(i+1);
+    el.appendChild(cv);el.appendChild(sp);t.appendChild(el);
+  });
+}
+function loadStudioFrame(i){
+  selectedFrameIdx=i;
+  document.getElementById('studioFrameDelay').value=studioFrames[i].duration;
+  paintGrid(studioLeds,studioFrames[i].data);renderTimeline();
+}
+function studioAddFrame(){if(studioFrames.length>=16)return toast('MAX 16 FRAMES');studioFrames.push({data:[0,0,0,0,0,0,0,0],duration:200});loadStudioFrame(studioFrames.length-1);}
+function studioDuplicateFrame(){if(studioFrames.length>=16)return toast('MAX 16 FRAMES');const cur=studioFrames[selectedFrameIdx];studioFrames.splice(selectedFrameIdx+1,0,{data:[...cur.data],duration:cur.duration});loadStudioFrame(selectedFrameIdx+1);}
+function studioDeleteFrame(){if(studioFrames.length<=1)return toast('NEED >= 1 FRAME');studioFrames.splice(selectedFrameIdx,1);loadStudioFrame(Math.max(0,selectedFrameIdx-1));}
+function studioMoveFrame(d){const n=selectedFrameIdx+d;if(n<0||n>=studioFrames.length)return;[studioFrames[selectedFrameIdx],studioFrames[n]]=[studioFrames[n],studioFrames[selectedFrameIdx]];loadStudioFrame(n);}
+function updateSelectedFrameDelay(v){studioFrames[selectedFrameIdx].duration=Math.max(20,parseInt(v)||200);}
+function studioSaveToDevice(){
+  const name=document.getElementById('studioAnimName').value.trim()||'Custom';
+  const id=name.toLowerCase().replace(/[^a-z0-9_]/g,'_');
+  fetch('/api/animations/custom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name,frames:studioFrames})})
+    .then(r=>r.json()).then(()=>{toast('SAVED & PLAYING');apiControl({mode:1,customId:id});});
+}
+function studioExportJson(){
+  const name=document.getElementById('studioAnimName').value.trim()||'Custom';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({name,frames:studioFrames},null,2)],{type:'application/json'}));
+  a.download=name+'.json';a.click();
+}
+
+/* Message Center */
+function setMsgPreset(t){document.getElementById('msgText').value=t;}
+function sendScrollMessage(){
+  fetch('/api/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    text:document.getElementById('msgText').value,
+    speed:+document.getElementById('msgSpeed').value,
+    loops:+document.getElementById('msgLoops').value
+  })}).then(()=>{toast('SCROLLING');switchTab('dashboard');});
+}
+
+/* Library */
+function loadLibraries(){
+  fetch('/api/animations/builtin').then(r=>r.json()).then(list=>{
+    const b=document.getElementById('builtinLibrary');b.innerHTML='';
+    list.forEach(it=>{
+      const c=document.createElement('div');c.className='lib-card';
+      c.onclick=()=>{apiControl({animId:it.id,mode:0});toast('PLAY: '+it.name);};
+      c.innerHTML=`<div class="lib-name">${it.name}</div><div class="lib-meta">${it.category} · ${it.frames}F</div>`;
+      b.appendChild(c);
+    });
+  });
+  fetch('/api/animations/custom').then(r=>r.json()).then(list=>{
+    const d=document.getElementById('customLibrary');
+    if(!list||!list.length){d.innerHTML='<div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:12px">No custom animations saved yet.</div>';return;}
+    d.innerHTML='';
+    list.forEach(it=>{
+      const c=document.createElement('div');c.className='lib-card';
+      c.innerHTML=`<div class="lib-name">${it.name}</div><div class="lib-meta">${it.frames.length}F</div><div class="row-stretch" style="margin-top:8px"><button class="btn btn-red btn-sm" onclick="apiControl({customId:'${it.id}',mode:1})">Play</button><button class="btn btn-sm" onclick="deleteCustomAnim('${it.id}')">Del</button></div>`;
+      d.appendChild(c);
+    });
+  });
+}
+function deleteCustomAnim(id){
+  if(!confirm('Delete custom animation?'))return;
+  fetch('/api/animations/custom?id='+encodeURIComponent(id),{method:'DELETE'}).then(()=>{toast('DELETED');loadLibraries();});
+}
+
+/* Settings */
+function loadSettings(){
+  fetch('/api/config').then(r=>r.json()).then(cfg=>{
+    document.getElementById('cfgDeviceName').value=cfg.deviceName||'MIKO';
+    document.getElementById('cfgRotation').value=cfg.rotation||0;
+    document.getElementById('cfgFlipH').checked=!!cfg.flipH;
+    document.getElementById('cfgFlipV').checked=!!cfg.flipV;
+    document.getElementById('cfgAutoSleep').value=cfg.autoSleep||0;
+    document.getElementById('cfgWifiSsid').value=cfg.wifiSsid||'';
+    document.getElementById('cfgApPass').value=cfg.apPassword||'';
+    document.getElementById('cfgApAlwaysOn').checked=!!cfg.apAlwaysOn;
+  });
+}
+function scanWifi(){
+  const sel=document.getElementById('cfgWifiScanList');
+  sel.style.display='block';sel.innerHTML='<option>Scanning...</option>';
+  fetch('/api/wifi/scan').then(r=>r.json()).then(res=>{
+    if(res&&res.scanning){setTimeout(scanWifi,650);return;}
+    const list=Array.isArray(res)?res:[];
+    sel.innerHTML='<option value="">-- Select Network --</option>';
+    list.forEach(n=>{sel.innerHTML+=`<option value="${n.ssid}">${n.ssid} (${n.rssi} dBm)${n.secure?' [Lock]':''}</option>`;});
+  }).catch(()=>{sel.innerHTML='<option value="">Scan failed</option>';});
+}
+function saveSettings(){
+  const payload={
+    deviceName:document.getElementById('cfgDeviceName').value,
+    rotation:+document.getElementById('cfgRotation').value,
+    flipH:document.getElementById('cfgFlipH').checked,
+    flipV:document.getElementById('cfgFlipV').checked,
+    autoSleep:+document.getElementById('cfgAutoSleep').value,
+    wifiSsid:document.getElementById('cfgWifiSsid').value,
+    wifiPassword:document.getElementById('cfgWifiPass').value,
+    apPassword:document.getElementById('cfgApPass').value,
+    apAlwaysOn:document.getElementById('cfgApAlwaysOn').checked
+  };
+  fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(r=>r.json()).then(()=>{toast('SAVED · REBOOTING');fetch('/api/restart',{method:'POST'});});
+}
+
+/* OTA */
+function uploadOtaFirmware(){
+  const fi=document.getElementById('otaFile');
+  if(!fi.files.length)return toast('SELECT .BIN FILE');
+  const fd=new FormData();fd.append('update',fi.files[0]);
+  const prog=document.getElementById('otaProgress'),fill=document.getElementById('otaFill'),stat=document.getElementById('otaStatus');
+  prog.style.display='block';stat.textContent='UPLOADING...';
+  const xhr=new XMLHttpRequest();xhr.open('POST','/update',true);
+  xhr.upload.onprogress=(e)=>{if(e.lengthComputable){const p=Math.round((e.loaded/e.total)*100);fill.style.width=p+'%';stat.textContent=`UPLOADING ${p}%`;}};
+  xhr.onload=()=>{if(xhr.status===200){fill.style.width='100%';stat.textContent='UPDATED · REBOOTING';setTimeout(()=>location.reload(),4000);}else stat.textContent='FAILED: '+xhr.responseText;};
+  xhr.onerror=()=>{stat.textContent='UPLOAD ERROR';};
+  xhr.send(fd);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  syncThemeUI();
+  buildGrid('dashMatrix',dashLeds,null);
+  buildGrid('editorMatrix',editorLeds,onEditorPaint);
+  buildGrid('studioMatrix',studioLeds,onStudioPaint);
+  loadStudioFrame(0);
+  fetch('/api/status').then(r=>r.json()).then(handleStatus).catch(()=>{});
+  initWebSocket();
+});
+</script>
+</body>
+</html>

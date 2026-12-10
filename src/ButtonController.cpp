@@ -55,14 +55,20 @@ void ButtonController::update() {
         }
     }
 
-    // Check for Single vs Double Click timeout after release
+    // Check for Single / Double / Triple Click timeout after release
     if (_clickCount > 0 && (now - _lastReleaseTime) > BTN_DOUBLE_CLICK_MS) {
         if (_clickCount == 1) {
             if (_onSingleClick) {
                 _onSingleClick();
             }
-        } else if (_clickCount >= 2) {
+        } else if (_clickCount == 2) {
             if (_onDoubleClick) {
+                _onDoubleClick();
+            }
+        } else if (_clickCount >= 3) {
+            if (_onTripleClick) {
+                _onTripleClick();
+            } else if (_onDoubleClick) {
                 _onDoubleClick();
             }
         }

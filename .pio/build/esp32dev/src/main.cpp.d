@@ -1,4 +1,5 @@
 .pio/build/esp32dev/src/main.cpp.o: src/main.cpp \
+ include/AnimationEngine.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/Arduino.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/esp_arduino_version.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/esp8266-compat.h \
@@ -45,14 +46,15 @@
  include/Config.h include/Max7219Driver.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/SPI/src/SPI.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/esp32-hal-spi.h \
- include/AnimationEngine.h include/PixelRenderer.h include/Font8x8.h \
- include/BuiltinAnimations.h include/StorageManager.h \
+ include/PixelRenderer.h include/Font8x8.h include/BuiltinAnimations.h \
+ include/ButtonController.h include/PowerManager.h \
+ include/StorageManager.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/LittleFS/src/LittleFS.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/FS/src/FS.h \
  .pio/libdeps/esp32dev/ArduinoJson/src/ArduinoJson.h \
  .pio/libdeps/esp32dev/ArduinoJson/src/ArduinoJson.hpp \
  .pio/libdeps/esp32dev/ArduinoJson/src/ArduinoJson/Configuration.hpp \
- include/WiFiManager.h \
+ include/SystemDiagnostics.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFi.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/Print.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFiType.h \
@@ -77,22 +79,24 @@
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFiServer.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFiUdp.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/Network/src/NetworkUdp.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/ESPmDNS/src/ESPmDNS.h \
- include/PowerManager.h include/ButtonController.h \
  include/WebServerManager.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/WebServer.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/HTTP_Method.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/Uri.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/middleware/Middleware.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WebServer/src/detail/RequestHandler.h \
- .pio/libdeps/esp32dev/WebSockets/src/WebSocketsServer.h \
- .pio/libdeps/esp32dev/WebSockets/src/WebSockets.h \
- .pio/libdeps/esp32dev/WebSockets/src/WebSocketsVersion.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/NetworkClientSecure/src/WiFiClientSecure.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/NetworkClientSecure/src/NetworkClientSecure.h \
- C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/NetworkClientSecure/src/ssl_client.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/ESPAsyncWebServer.h \
+ .pio/libdeps/esp32dev/AsyncTCP/src/AsyncTCP.h \
+ .pio/libdeps/esp32dev/AsyncTCP/src/AsyncTCPVersion.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/AsyncWebServerVersion.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/./literals.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/AsyncEventSource.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/AsyncWebSocket.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/AsyncWebServerLogging.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/esp32-hal-log.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/WebHandlerImpl.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/WebResponseImpl.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/AsyncJson.h \
+ .pio/libdeps/esp32dev/ESPAsyncWebServer/src/ChunkPrint.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/Update/src/Update.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/MD5Builder.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/HashBuilder.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/HEXBuilder.h \
- include/SystemDiagnostics.h include/WebAssets.h
+ include/WiFiManager.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/ESPmDNS/src/ESPmDNS.h \
+ include/WebAssets.h

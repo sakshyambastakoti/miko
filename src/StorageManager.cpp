@@ -1,6 +1,6 @@
 #include "StorageManager.h"
 
-StorageManager::StorageManager() : _fsMounted(false) {}
+StorageManager::StorageManager() : _fsMounted(false), _cachedTotalBytes(0), _cachedUsedBytes(0) {}
 
 bool StorageManager::begin() {
     if (_fsMounted) return true;
@@ -9,8 +9,15 @@ bool StorageManager::begin() {
         Serial.println("[FS] Error mounting LittleFS");
         return false;
     }
+    refreshStats();
     Serial.println("[FS] LittleFS mounted successfully");
     return true;
+}
+
+void StorageManager::refreshStats() {
+    if (!_fsMounted) return;
+    _cachedTotalBytes = LittleFS.totalBytes();
+    _cachedUsedBytes = LittleFS.usedBytes();
 }
 
 void StorageManager::resetConfigToDefaults(DeviceConfig& config) {
@@ -111,6 +118,7 @@ bool StorageManager::saveConfig(const DeviceConfig& config) {
     }
 
     file.close();
+    refreshStats();
     Serial.println("[Config] Saved successfully");
     return true;
 }
@@ -213,6 +221,7 @@ bool StorageManager::saveCustomAnimation(const CustomAnimation& anim) {
 
     serializeJson(doc, file);
     file.close();
+    refreshStats();
     return true;
 }
 
@@ -253,6 +262,7 @@ bool StorageManager::deleteCustomAnimation(const char* id) {
 
     serializeJson(doc, file);
     file.close();
+    refreshStats();
     return true;
 }
 
@@ -281,14 +291,15 @@ String StorageManager::getCustomAnimationsJson() {
 }
 
 size_t StorageManager::getTotalBytes() {
-    return LittleFS.totalBytes();
+    return _cachedTotalBytes;
 }
 
 size_t StorageManager::getUsedBytes() {
-    return LittleFS.usedBytes();
+    return _cachedUsedBytes;
 }
 
 void StorageManager::formatFS() {
     LittleFS.format();
+    refreshStats();
 }
 
