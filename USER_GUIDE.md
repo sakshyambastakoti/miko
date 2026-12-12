@@ -30,7 +30,6 @@
 | **Battery** | **3.7V Li-Po cell** (400–650 mAh, e.g. 602535 / 702030) | 1 | Portable power |
 | **Charger Module** | **TP4056 USB-C Li-Po Charger** (with `DW01A` protection) | 1 | Safe USB-C battery charging & cutoff |
 | **Schottky Diode** | **1N5819** or **SS14** | 1 | Prevents USB 5V back-feeding into the battery during flashing |
-| **Resistors** | **100 kΩ ±1%** | 2 | 2:1 voltage divider to safely measure 3.2V–4.2V on 3.3V ADC |
 | **Power Switch** | SPDT miniature slide switch | 1 | Master On/Off switch |
 | **Capacitors** | **10 µF** + **100 nF** | 1 each | Power rail decoupling across MAX7219 `VCC` & `GND` |
 
@@ -48,8 +47,6 @@
 | **MAX7219 `CLK`** | **`GPIO 7`** | `GPIO 18` | SPI clock (10 MHz) |
 | **MAX7219 `CS / LOAD`** | **`GPIO 5`** | `GPIO 5` | SPI chip select / latch |
 | **Push Button** | **`GPIO 4`** ↔ **`GND`** | `GPIO 0` (BOOT) | Active LOW using internal pull-up (no resistor needed) |
-| **Battery ADC** | **`GPIO 1`** (`ADC1_CH0`) | `GPIO 34` (`ADC1_CH6`) | Midpoint of 100 kΩ / 100 kΩ divider |
-| **Status LED** | **`GPIO 48`** (Onboard WS2812 RGB) | `GPIO 2` (Blue LED) | Visual boot & button feedback |
 
 ### Wiring Schematic
 
@@ -62,15 +59,9 @@
               ├────[ 1N5819 / SS14 ]────► ESP32-S3 [5V] ──► Onboard 3.3V LDO
               │     (Anode -> Cathode)
               │
-              ├─────────────────────────► MAX7219 [VCC]
-              │                             ├── [10µF]  ──┐
-              │                             └── [100nF] ──┴──► [GND]
-              │
-              └────[ R1: 100kΩ ]──┬────► ESP32-S3 [GPIO 1] (Battery ADC)
-                                  │
-                             [ R2: 100kΩ ]
-                                  │
-                                 GND
+              └─────────────────────────► MAX7219 [VCC]
+                                            ├── [10µF]  ──┐
+                                            └── [100nF] ──┴──► [GND]
 
    Signal & Button Connections:
      ESP32-S3 [GPIO 6] ─────────────────► MAX7219 [DIN]
@@ -83,7 +74,6 @@
 > [!IMPORTANT]
 > - Always charge your Li-Po battery through the **TP4056 USB-C port**, not the ESP32-S3 SuperMini USB-C port.
 > - Before flashing over the ESP32-S3 SuperMini USB-C port, verify your **1N5819/SS14** diode is installed (or turn the battery power switch OFF) so USB 5V cannot back-feed the Li-Po.
-> - If your SuperMini variant puts the WS2812 LED on `GPIO 21` instead of `GPIO 48` (e.g., Waveshare S3-Zero clones) or uses a plain single-color LED, adjust `PIN_STATUS_LED` and `STATUS_LED_IS_NEOPIXEL` in [include/Config.h](file:///e:/Downloads/miko/include/Config.h).
 
 ---
 
@@ -150,9 +140,9 @@ The tactile button on **`GPIO 4`** (or `GPIO 0` on `esp32dev`) lets you control 
 
 | Action | Gesture | Visual Feedback | Behavior |
 | :--- | :--- | :--- | :--- |
-| **Single Click** | 1 short tap (`< 380 ms`) | Status LED flashes cyan | • If screen is sleeping (`MODE_OFF`), **wakes display**.<br>• If in **Sand Timer**, restarts the 24s hourglass.<br>• Otherwise, advances to the **Next Animation**. |
-| **Double Click** | 2 quick taps | Status LED flashes purple | Cycles display mode:<br>**Library** → **Random** → **Scrolling Text** → **Off** → **Library** |
-| **Triple Click** | 3 quick taps | Status LED flashes amber | Starts **Sand Time Clock (Hourglass) Timer Mode** (24s total: drops 1 sand LED every 2 seconds, one by one). |
+| **Single Click** | 1 short tap (`< 380 ms`) | Matrix updates immediately | • If screen is sleeping (`MODE_OFF`), **wakes display**.<br>• If in **Sand Timer**, restarts the 24s hourglass.<br>• Otherwise, advances to the **Next Animation**. |
+| **Double Click** | 2 quick taps | Matrix switches mode | Cycles display mode:<br>**Library** → **Random** → **Scrolling Text** → **Off** → **Library** |
+| **Triple Click** | 3 quick taps | Sand hourglass appears | Starts **Sand Time Clock (Hourglass) Timer Mode** (24s total: drops 1 sand LED every 2 seconds, one by one). |
 | **Long Press** | Hold `≥ 1.8 s` | Animated **Wi-Fi Signal** symbol (AP ON) / `X` flash (AP OFF) | **Toggles SoftAP Wi-Fi Portal** On or Off; when opened, displays the pulsing Wi-Fi symbol on the 8×8 matrix. |
 
 ---
@@ -229,11 +219,9 @@ MIKO Studio works completely offline over your local connection and uses 7 tabs:
 
 ---
 
-## 8. Battery, Power Management & Auto-Sleep
+## 8. Power Management & Auto-Sleep
 
-- **Voltage Monitoring:** MIKO samples `GPIO 1` (`ADC1_CH0`) every 2 seconds using `analogReadMilliVolts()` (16-sample average + exponential moving average filter) across the 2:1 `100 kΩ / 100 kΩ` resistor divider.
-- **Percentage Mapping:** `3.20V` = `0%` (low-battery warning below `3.35V`), `4.20V` = `100%`.
-- **Fine Calibration:** If your multimeter reading differs slightly from the reported voltage due to resistor tolerances, adjust `batteryCalib` in `/config.json` (default `1.0`).
+- **Zero Idle Overhead:** Battery ADC polling and the onboard RGB status LED are disabled to maximize runtime on compact Li-Po cells.
 - **Auto-Sleep:** When `Auto-Sleep` is enabled in **Settings**, MIKO shuts down the MAX7219 matrix (`MODE_OFF`, `< 150 µA` display draw) after the configured idle period. Any button press, HTTP request, or WebSocket activity resets the idle timer; a single button click wakes the display back up.
 - **Wi-Fi Power Tip:** Hold the button for `> 1.8 s` to turn off the SoftAP hotspot when running offline on battery to extend runtime.
 

@@ -15,9 +15,7 @@ MIKO is an ultra-compact smart keychain built with an **ESP32 DevKit** processin
 | **Rechargeable Battery** | 3.7V Li-Po Cell (400mAh – 650mAh, e.g. 602535 / 702030) | 1 | High energy density compact power source |
 | **Battery Charger** | TP4056 USB-C Li-ion Charging Module with Protection | 1 | 5V USB-C charge input, overcharge & overdischarge protection |
 | **Voltage Regulator (LDO)**| ME6211 / AP2112K-3.3 (or onboard DevKit LDO) | 1 | Ultra-low dropout 3.3V 600mA regulator with low quiescent current |
-| **Input Button** | Inbuilt ESP32 BOOT Button (GPIO 0) / Micro Tactile Switch | 1 | User mode switching and animation cycling |
-| **Status LED** | Onboard Blue LED (GPIO 2) | 1 | Visual activity and mode change feedback |
-| **Voltage Divider Resistors** | 100kΩ ±1% 0805 SMD or Through-hole | 2 | 2:1 division to monitor 3.2V–4.2V battery on 3.3V ADC |
+| **Input Button** | Tactile Switch (`GPIO 4` on S3 SuperMini / `GPIO 0` on DevKit) | 1 | User mode switching, timer, and animation cycling |
 | **Power Switch** | SPDT Miniature Slide Switch | 1 | Master power On/Off toggle |
 | **Capacitors** | 10µF Tantalum/Ceramic + 100nF Decoupling | 2 | Power rail stabilization near MAX7219 VCC |
 
@@ -38,8 +36,6 @@ MIKO is an ultra-compact smart keychain built with an **ESP32 DevKit** processin
 | Control / Sensor (S3 SuperMini) | ESP32-S3 GPIO | Logic / Notes |
 | :--- | :--- | :--- |
 | **Control Button** | **GPIO 4** | Tactile switch wired between **GPIO 4** and **GND**, Active LOW (Internal Pull-Up) |
-| **Battery ADC** | **GPIO 1** (`ADC1_CH0`) | 100kΩ / 100kΩ divider from Battery + (safe with Wi-Fi active) |
-| **Status RGB LED** | **GPIO 48** | Onboard WS2812 RGB LED (`rgbLedWrite`; set `STATUS_LED_IS_NEOPIXEL 0` if using a plain LED clone) |
 
 ### Classic ESP32 DevKit to MAX7219 Matrix Connection (`env:esp32dev`)
 
@@ -54,32 +50,11 @@ MIKO is an ultra-compact smart keychain built with an **ESP32 DevKit** processin
 > [!NOTE]
 > Most MAX7219 breakout modules operate reliably directly from the ESP32's 3.3V logic signals on DIN, CS, and CLK without requiring external level-shifting buffers. If running MAX7219 on 5V VCC, ensure signal lines meet logic high thresholds (MAX7219 threshold is 2.4V minimum).
 
-### Battery Voltage Monitoring Divider
-
-Connect the battery directly across the 100kΩ / 100kΩ voltage divider to safely measure voltage on the ESP32 analog pin:
-
-```
-    [ BATTERY + (3.2V - 4.2V) ]
-               │
-              [R1: 100kΩ]
-               │
-               ├───────────────────> GPIO 1 (ESP32-S3 SuperMini, ADC1_CH0)
-               │                     or GPIO 34 (ESP32 DevKit, ADC1_CH6)
-              [R2: 100kΩ]
-               │
-              === GND
-```
-
-- When Battery = 4.20V (100% full): Voltage at ADC pin = 2.10V (Well within 3.3V ADC limit)
-- When Battery = 3.20V (0% cutoff): Voltage at ADC pin = 1.60V
-- Divider Ratio defined in `Config.h`: `2.00f`
-
 ### User Interaction & Buttons
 
 | Control | ESP32-S3 SuperMini / ESP32 GPIO | Logic State | Default Behavior |
 | :--- | :--- | :--- | :--- |
-| **Control Button** | **GPIO 4** (S3 SuperMini) / **GPIO 0** (DevKit) | Active LOW (Internal Pull-Up) | Single click: Next anim<br>Double click: Cycle mode<br>Hold (>1.8s): Toggle SoftAP |
-| **Status LED** | **GPIO 48** (S3 WS2812 RGB) / **GPIO 2** (DevKit) | Active | Flash on button click / boot |
+| **Control Button** | **GPIO 4** (S3 SuperMini) / **GPIO 0** (DevKit) | Active LOW (Internal Pull-Up) | Single click: Next anim<br>Double click: Cycle mode<br>Triple click: Sand timer<br>Hold (>1.8s): Toggle SoftAP |
 
 ---
 

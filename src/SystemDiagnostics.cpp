@@ -65,12 +65,6 @@ void SystemDiagnostics::serializeStatusJson(JsonDocument& doc,
         doc["timerRemaining"] = engine.getTimerRemainingSeconds();
     }
 
-    // Battery
-    JsonObject bat = doc["battery"].to<JsonObject>();
-    bat["voltage"] = serialized(String(power.getVoltage(), 2));
-    bat["percent"] = power.getPercentage();
-    bat["isLow"] = power.isLowBattery();
-
     // Network
     JsonObject net = doc["network"].to<JsonObject>();
     net["connected"] = (WiFi.status() == WL_CONNECTED);

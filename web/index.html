@@ -349,7 +349,6 @@ input[type=range]::-moz-range-thumb{
   </div>
   <div class="nav-actions">
     <div class="status-pill"><span id="wsDot" class="pulse-dot"></span><span id="wsTxt">SYNC</span></div>
-    <div class="status-pill">BAT <b id="headBat">--%</b></div>
     <button type="button" class="theme-btn" onclick="toggleTheme()" aria-label="Toggle Theme">
       <svg id="themeIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       <span id="themeLabel">LIGHT</span>
@@ -446,7 +445,6 @@ input[type=range]::-moz-range-thumb{
 
             <div class="card">
               <div class="card-h"><span>NODE TELEMETRY</span><b id="telName">MIKO</b></div>
-              <div class="stat"><span>Battery</span><b id="telBat">-- V (--%)</b></div>
               <div class="stat"><span>Network</span><b id="telSsid">--</b></div>
               <div class="stat"><span>IP Addr</span><b id="telIp">--</b></div>
               <div class="stat"><span>Uptime</span><b id="telUptime">00:00:00</b></div>
@@ -771,10 +769,6 @@ function initWebSocket(){
 }
 
 function handleStatus(st){
-  if(st.battery){
-    document.getElementById('headBat').textContent=st.battery.percent+'%';
-    document.getElementById('telBat').textContent=`${st.battery.voltage}V (${st.battery.percent}%)`;
-  }
   if(st.network){
     document.getElementById('telSsid').textContent=st.network.connected?st.network.ssid:'Hotspot';
     document.getElementById('telIp').textContent=st.network.ip;

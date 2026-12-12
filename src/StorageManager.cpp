@@ -33,7 +33,6 @@ void StorageManager::resetConfigToDefaults(DeviceConfig& config) {
     config.speedMultiplier = 1.0f;
     config.defaultMode = MODE_LIBRARY;
     config.autoSleepSec = 0;
-    config.batteryCalibFactor = 1.0f;
 }
 
 bool StorageManager::loadConfig(DeviceConfig& config) {
@@ -81,7 +80,6 @@ bool StorageManager::loadConfig(DeviceConfig& config) {
     config.speedMultiplier = doc["speed"] | 1.0f;
     config.defaultMode = doc["defaultMode"] | (uint8_t)MODE_LIBRARY;
     config.autoSleepSec = doc["autoSleep"] | 0;
-    config.batteryCalibFactor = doc["batteryCalib"] | 1.0f;
 
     Serial.println("[Config] Loaded successfully");
     return true;
@@ -109,7 +107,6 @@ bool StorageManager::saveConfig(const DeviceConfig& config) {
     doc["speed"] = config.speedMultiplier;
     doc["defaultMode"] = config.defaultMode;
     doc["autoSleep"] = config.autoSleepSec;
-    doc["batteryCalib"] = config.batteryCalibFactor;
 
     if (serializeJson(doc, file) == 0) {
         Serial.println("[Config] Failed to write JSON to file");

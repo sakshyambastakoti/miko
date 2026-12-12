@@ -290,7 +290,6 @@ void WebServerManager::setupRoutes() {
         doc["speed"] = _config.speedMultiplier;
         doc["defaultMode"] = _config.defaultMode;
         doc["autoSleep"] = _config.autoSleepSec;
-        doc["batteryCalib"] = _config.batteryCalibFactor;
         unlock();
 
         String res;
