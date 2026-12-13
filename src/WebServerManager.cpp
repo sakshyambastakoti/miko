@@ -125,10 +125,15 @@ void WebServerManager::setupRoutes() {
     onJsonPost("/api/control", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
         lock();
         if (doc["brightness"].is<int>()) {
-            _engine.getDriver().setBrightness((uint8_t)doc["brightness"].as<int>());
+            int b = doc["brightness"].as<int>();
+            if (b < 0) b = 0;
+            if (b > 15) b = 15;
+            _config.brightness = (uint8_t)b;
+            _engine.getDriver().setBrightness(_config.brightness);
         }
         if (doc["speed"].is<float>()) {
             _engine.setSpeedMultiplier(doc["speed"].as<float>());
+            _config.speedMultiplier = _engine.getSpeedMultiplier();
         }
         if (doc["mode"].is<int>()) {
             DisplayMode m = (DisplayMode)doc["mode"].as<int>();
@@ -281,6 +286,9 @@ void WebServerManager::setupRoutes() {
         lock();
         doc["deviceName"] = _config.deviceName;
         doc["wifiSsid"] = _config.wifiSsid;
+        doc["hasWifiPassword"] = (strlen(_config.wifiPassword) > 0);
+        doc["defaultWifiSsid"] = _config.defaultWifiSsid;
+        doc["hasDefaultWifiPassword"] = (strlen(_config.defaultWifiPassword) > 0);
         doc["apPassword"] = _config.apPassword;
         doc["apAlwaysOn"] = _config.apAlwaysOn;
         doc["brightness"] = _config.brightness;
@@ -307,6 +315,9 @@ void WebServerManager::setupRoutes() {
         if (doc["wifiSsid"].is<const char*>()) {
             strncpy(_config.wifiSsid, doc["wifiSsid"], sizeof(_config.wifiSsid) - 1);
             _config.wifiSsid[sizeof(_config.wifiSsid) - 1] = '\0';
+            if (strlen(_config.wifiSsid) == 0) {
+                _config.wifiPassword[0] = '\0';
+            }
         }
         if (doc["wifiPassword"].is<const char*>()) {
             const char* wp = doc["wifiPassword"];
@@ -315,22 +326,62 @@ void WebServerManager::setupRoutes() {
                 _config.wifiPassword[sizeof(_config.wifiPassword) - 1] = '\0';
             }
         }
+        if (doc["defaultWifiSsid"].is<const char*>()) {
+            strncpy(_config.defaultWifiSsid, doc["defaultWifiSsid"], sizeof(_config.defaultWifiSsid) - 1);
+            _config.defaultWifiSsid[sizeof(_config.defaultWifiSsid) - 1] = '\0';
+            if (strlen(_config.defaultWifiSsid) == 0) {
+                _config.defaultWifiPassword[0] = '\0';
+            }
+        }
+        if (doc["defaultWifiPassword"].is<const char*>()) {
+            const char* dwp = doc["defaultWifiPassword"];
+            if (strlen(dwp) > 0) {
+                strncpy(_config.defaultWifiPassword, dwp, sizeof(_config.defaultWifiPassword) - 1);
+                _config.defaultWifiPassword[sizeof(_config.defaultWifiPassword) - 1] = '\0';
+            }
+        }
         if (doc["apPassword"].is<const char*>()) {
             strncpy(_config.apPassword, doc["apPassword"], sizeof(_config.apPassword) - 1);
             _config.apPassword[sizeof(_config.apPassword) - 1] = '\0';
         }
         if (doc["apAlwaysOn"].is<bool>()) _config.apAlwaysOn = doc["apAlwaysOn"];
-        if (doc["rotation"].is<int>()) _config.rotation = doc["rotation"];
+        if (doc["brightness"].is<int>()) {
+            int b = doc["brightness"].as<int>();
+            if (b < 0) b = 0;
+            if (b > 15) b = 15;
+            _config.brightness = (uint8_t)b;
+            _engine.getDriver().setBrightness(_config.brightness);
+        }
+        if (doc["speed"].is<float>()) {
+            _engine.setSpeedMultiplier(doc["speed"].as<float>());
+            _config.speedMultiplier = _engine.getSpeedMultiplier();
+        }
+        if (doc["defaultMode"].is<int>()) {
+            int dm = doc["defaultMode"].as<int>();
+            if (dm >= MODE_LIBRARY && dm <= MODE_TIMER) {
+                _config.defaultMode = (uint8_t)dm;
+            }
+        }
+        if (doc["rotation"].is<int>()) {
+            int rot = doc["rotation"].as<int>();
+            if (rot == 0 || rot == 90 || rot == 180 || rot == 270) {
+                _config.rotation = (uint16_t)rot;
+            }
+        }
         if (doc["flipH"].is<bool>()) _config.flipHorizontal = doc["flipH"];
         if (doc["flipV"].is<bool>()) _config.flipVertical = doc["flipV"];
         _engine.getDriver().setOrientation(_config.rotation, _config.flipHorizontal, _config.flipVertical);
         if (doc["autoSleep"].is<int>()) {
-            _config.autoSleepSec = doc["autoSleep"];
+            int sleepSec = doc["autoSleep"].as<int>();
+            if (sleepSec < 0) sleepSec = 0;
+            if (sleepSec > 3600) sleepSec = 3600;
+            _config.autoSleepSec = (uint16_t)sleepSec;
             _power.setAutoSleepTimeout(_config.autoSleepSec);
         }
         bool ok = _storage.saveConfig(_config);
         unlock();
 
+        if (ok) broadcastStatus();
         request->send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"saved\"}" : "{\"error\":\"Save failed\"}");
     });
 
@@ -383,9 +434,41 @@ void WebServerManager::setupRoutes() {
             }
         });
 
-    _server.onNotFound([](AsyncWebServerRequest* request) {
+    // Captive portal probes redirect to http://miko.net/ when AP is active
+    auto sendPortalRedirect = [this](AsyncWebServerRequest* request) {
+        if (!_wifi.isApActive()) {
+            request->send(404, "text/plain", "Not Found");
+            return;
+        }
+        AsyncWebServerResponse* res = request->beginResponse(302, "text/plain", "");
+        res->addHeader("Location", String("http://") + MIKO_WEB_DOMAIN + "/");
+        request->send(res);
+    };
+    const char* portalPaths[] = {
+        "/generate_204", "/gen_204", "/hotspot-detect.html",
+        "/library/test/success.html", "/connecttest.txt",
+        "/ncsi.txt", "/redirect", "/canonical.html", "/success.txt"
+    };
+    for (const char* path : portalPaths) {
+        _server.on(path, HTTP_GET, [sendPortalRedirect](AsyncWebServerRequest* request) {
+            sendPortalRedirect(request);
+        });
+    }
+
+    _server.onNotFound([this, sendPortalRedirect](AsyncWebServerRequest* request) {
         if (request->method() == HTTP_OPTIONS) {
             request->send(200);
+        } else if (request->method() == HTTP_GET && _wifi.isApActive() &&
+                   !request->url().startsWith("/api/") && !request->url().startsWith("/ws")) {
+            String host = request->host();
+            String apIp = WiFi.softAPIP().toString();
+            String mdnsHost = String(MIKO_MDNS_NAME) + ".local";
+            if (host != MIKO_WEB_DOMAIN && host != apIp && host != mdnsHost &&
+                (WiFi.status() != WL_CONNECTED || host != WiFi.localIP().toString())) {
+                sendPortalRedirect(request);
+                return;
+            }
+            request->send(404, "text/plain", "Not Found");
         } else {
             request->send(404, "text/plain", "Not Found");
         }
@@ -438,9 +521,12 @@ void WebServerManager::handleWebSocketEvent(AsyncWebSocket* server,
             _engine.setStaticFrame(buf);
             unlock();
         } else if (strcmp(cmd, "brightness") == 0) {
-            uint8_t b = doc["value"] | 5;
+            int b = doc["value"] | MIKO_DEFAULT_BRIGHTNESS;
+            if (b < 0) b = 0;
+            if (b > 15) b = 15;
             lock();
-            _engine.getDriver().setBrightness(b);
+            _config.brightness = (uint8_t)b;
+            _engine.getDriver().setBrightness(_config.brightness);
             unlock();
         } else if (strcmp(cmd, "set_anim") == 0) {
             const char* id = doc["id"] | "";

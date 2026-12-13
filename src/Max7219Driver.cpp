@@ -18,7 +18,7 @@
 
 Max7219Driver::Max7219Driver(uint8_t dataPin, uint8_t clkPin, uint8_t csPin)
     : _dataPin(dataPin), _clkPin(clkPin), _csPin(csPin), 
-      _brightness(5), _isPowered(true), _rotation(0), _flipH(false), _flipV(false) {
+      _brightness(MIKO_DEFAULT_BRIGHTNESS), _isPowered(true), _rotation(MIKO_DEFAULT_ROTATION), _flipH(false), _flipV(false) {
     memset(_rawBuffer, 0, sizeof(_rawBuffer));
     memset(_hardwareBuffer, 0, sizeof(_hardwareBuffer));
 }

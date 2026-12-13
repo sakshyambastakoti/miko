@@ -7,6 +7,9 @@
 #define MIKO_DEVICE_NAME        "MIKO"
 #define MIKO_AP_SSID_PREFIX     "MIKO-Keychain-"
 #define MIKO_MDNS_NAME          "miko"
+#define MIKO_WEB_DOMAIN         "miko.net"
+#define MIKO_DEFAULT_BRIGHTNESS 5
+#define MIKO_DEFAULT_ROTATION   90
 
 // Hardware Pin Assignments
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -53,6 +56,8 @@ struct DeviceConfig {
     char deviceName[32];
     char wifiSsid[64];
     char wifiPassword[64];
+    char defaultWifiSsid[64];
+    char defaultWifiPassword[64];
     char apPassword[32];
     bool apAlwaysOn;
     uint8_t brightness;         // 0 to 15

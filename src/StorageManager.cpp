@@ -21,13 +21,16 @@ void StorageManager::refreshStats() {
 }
 
 void StorageManager::resetConfigToDefaults(DeviceConfig& config) {
-    strncpy(config.deviceName, MIKO_DEVICE_NAME, sizeof(config.deviceName));
+    memset(&config, 0, sizeof(config));
+    strncpy(config.deviceName, MIKO_DEVICE_NAME, sizeof(config.deviceName) - 1);
     config.wifiSsid[0] = '\0';
     config.wifiPassword[0] = '\0';
+    config.defaultWifiSsid[0] = '\0';
+    config.defaultWifiPassword[0] = '\0';
     config.apPassword[0] = '\0';
     config.apAlwaysOn = false;
-    config.brightness = 5;
-    config.rotation = 0;
+    config.brightness = MIKO_DEFAULT_BRIGHTNESS;
+    config.rotation = MIKO_DEFAULT_ROTATION;
     config.flipHorizontal = false;
     config.flipVertical = false;
     config.speedMultiplier = 1.0f;
@@ -62,19 +65,32 @@ bool StorageManager::loadConfig(DeviceConfig& config) {
 
     if (doc["deviceName"].is<const char*>()) {
         strncpy(config.deviceName, doc["deviceName"], sizeof(config.deviceName) - 1);
+        config.deviceName[sizeof(config.deviceName) - 1] = '\0';
     }
     if (doc["wifiSsid"].is<const char*>()) {
         strncpy(config.wifiSsid, doc["wifiSsid"], sizeof(config.wifiSsid) - 1);
+        config.wifiSsid[sizeof(config.wifiSsid) - 1] = '\0';
     }
     if (doc["wifiPassword"].is<const char*>()) {
         strncpy(config.wifiPassword, doc["wifiPassword"], sizeof(config.wifiPassword) - 1);
+        config.wifiPassword[sizeof(config.wifiPassword) - 1] = '\0';
+    }
+    if (doc["defaultWifiSsid"].is<const char*>()) {
+        strncpy(config.defaultWifiSsid, doc["defaultWifiSsid"], sizeof(config.defaultWifiSsid) - 1);
+        config.defaultWifiSsid[sizeof(config.defaultWifiSsid) - 1] = '\0';
+    }
+    if (doc["defaultWifiPassword"].is<const char*>()) {
+        strncpy(config.defaultWifiPassword, doc["defaultWifiPassword"], sizeof(config.defaultWifiPassword) - 1);
+        config.defaultWifiPassword[sizeof(config.defaultWifiPassword) - 1] = '\0';
     }
     if (doc["apPassword"].is<const char*>()) {
         strncpy(config.apPassword, doc["apPassword"], sizeof(config.apPassword) - 1);
+        config.apPassword[sizeof(config.apPassword) - 1] = '\0';
     }
     config.apAlwaysOn = doc["apAlwaysOn"] | false;
-    config.brightness = doc["brightness"] | 5;
-    config.rotation = doc["rotation"] | 0;
+    config.brightness = doc["brightness"] | MIKO_DEFAULT_BRIGHTNESS;
+    if (config.brightness > 15) config.brightness = 15;
+    config.rotation = doc["rotation"] | MIKO_DEFAULT_ROTATION;
     config.flipHorizontal = doc["flipH"] | false;
     config.flipVertical = doc["flipV"] | false;
     config.speedMultiplier = doc["speed"] | 1.0f;
@@ -98,6 +114,8 @@ bool StorageManager::saveConfig(const DeviceConfig& config) {
     doc["deviceName"] = config.deviceName;
     doc["wifiSsid"] = config.wifiSsid;
     doc["wifiPassword"] = config.wifiPassword;
+    doc["defaultWifiSsid"] = config.defaultWifiSsid;
+    doc["defaultWifiPassword"] = config.defaultWifiPassword;
     doc["apPassword"] = config.apPassword;
     doc["apAlwaysOn"] = config.apAlwaysOn;
     doc["brightness"] = config.brightness;

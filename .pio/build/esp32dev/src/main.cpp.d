@@ -98,5 +98,7 @@
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/HashBuilder.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/cores/esp32/HEXBuilder.h \
  include/WiFiManager.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/DNSServer/src/DNSServer.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/AsyncUDP/src/AsyncUDP.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/ESPmDNS/src/ESPmDNS.h \
  include/WebAssets.h

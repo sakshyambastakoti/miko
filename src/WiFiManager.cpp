@@ -3,6 +3,9 @@
 
 WiFiManager::WiFiManager()
     : _apActive(false),
+      _dnsRunning(false),
+      _mdnsStarted(false),
+      _bgScanInProgress(false),
       _apAlwaysOn(false),
       _lastReconnectAttempt(0),
       _reconnectAttempts(0) {}
@@ -10,6 +13,8 @@ WiFiManager::WiFiManager()
 void WiFiManager::begin(const DeviceConfig& config) {
     _staSsid = String(config.wifiSsid);
     _staPassword = String(config.wifiPassword);
+    _defaultStaSsid = String(config.defaultWifiSsid);
+    _defaultStaPassword = String(config.defaultWifiPassword);
     _apPassword = String(config.apPassword);
     _apAlwaysOn = config.apAlwaysOn;
 
@@ -22,19 +27,30 @@ void WiFiManager::begin(const DeviceConfig& config) {
 
     WiFi.persistent(false);
     WiFi.setSleep(false); // Low latency for WebSocket & Web server
+    WiFi.setHostname(MIKO_MDNS_NAME);
 
-    // If Station SSID is present, try connecting
-    if (_staSsid.length() > 0) {
-        Serial.printf("[WiFi] Attempting to connect to: %s\n", _staSsid.c_str());
-        startStation();
-    } else {
-        Serial.println("[WiFi] No Station SSID configured. Starting AP Mode.");
-        setupAP();
+    connectBestAvailable();
+}
+
+void WiFiManager::startMdns() {
+    if (_mdnsStarted) return;
+    if (MDNS.begin(MIKO_MDNS_NAME)) {
+        _mdnsStarted = true;
+        Serial.printf("[mDNS] Responder started: http://%s.local\n", MIKO_MDNS_NAME);
+        MDNS.addService("http", "tcp", 80);
+        MDNS.addService("ws", "tcp", 80);
     }
 }
 
 void WiFiManager::setupAP() {
-    WiFi.mode(WiFi.getMode() == WIFI_STA ? WIFI_AP_STA : WIFI_AP);
+    if (_apActive) return;
+
+    // Keep STA enabled alongside AP so Wi-Fi scanning works from MIKO Studio
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAPConfig(IPAddress(192, 168, 4, 1),
+                      IPAddress(192, 168, 4, 1),
+                      IPAddress(255, 255, 255, 0));
+
     bool ok = false;
     if (_apPassword.length() >= 8) {
         ok = WiFi.softAP(_apSsid.c_str(), _apPassword.c_str());
@@ -44,22 +60,21 @@ void WiFiManager::setupAP() {
 
     if (ok) {
         _apActive = true;
-        Serial.printf("[WiFi AP] Active! SSID: %s | IP: %s\n", 
-                      _apSsid.c_str(), WiFi.softAPIP().toString().c_str());
+        _dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
+        _dnsServer.start(53, "*", WiFi.softAPIP());
+        _dnsRunning = true;
+        startMdns();
+        Serial.printf("[WiFi AP] Active! SSID: %s | URL: http://%s (IP: %s)\n",
+                      _apSsid.c_str(), MIKO_WEB_DOMAIN, WiFi.softAPIP().toString().c_str());
     } else {
         Serial.println("[WiFi AP] Failed to start SoftAP");
     }
 }
 
-void WiFiManager::startStation() {
-    if (_apAlwaysOn) {
-        WiFi.mode(WIFI_AP_STA);
-        setupAP();
-    } else {
-        WiFi.mode(WIFI_STA);
-    }
+bool WiFiManager::connectStation(const String& ssid, const String& password) {
+    if (ssid.length() == 0) return false;
 
-    WiFi.begin(_staSsid.c_str(), _staPassword.c_str());
+    WiFi.begin(ssid.c_str(), password.c_str());
 
     unsigned long start = millis();
     while (WiFi.status() != WL_CONNECTED && (millis() - start < 8000)) {
@@ -69,34 +84,133 @@ void WiFiManager::startStation() {
     Serial.println();
 
     if (WiFi.status() == WL_CONNECTED) {
-        Serial.printf("[WiFi] Connected! IP: %s\n", WiFi.localIP().toString().c_str());
+        Serial.printf("[WiFi] Connected to %s! IP: %s\n",
+                      ssid.c_str(), WiFi.localIP().toString().c_str());
+        startMdns();
+        return true;
+    }
 
-        // Start mDNS
-        if (MDNS.begin(MIKO_MDNS_NAME)) {
-            Serial.printf("[mDNS] Responder started: http://%s.local\n", MIKO_MDNS_NAME);
-            MDNS.addService("http", "tcp", 80);
-            MDNS.addService("ws", "tcp", 80);
-        }
+    Serial.printf("[WiFi] Connection to %s failed.\n", ssid.c_str());
+    WiFi.disconnect(false);
+    return false;
+}
+
+void WiFiManager::connectBestAvailable() {
+    bool hasPrimary = (_staSsid.length() > 0);
+    bool hasDefault = (_defaultStaSsid.length() > 0);
+
+    // If no Wi-Fi is configured at all, open local Wi-Fi Hotspot immediately
+    if (!hasPrimary && !hasDefault) {
+        Serial.println("[WiFi] No Wi-Fi configured. Opening local Wi-Fi Hotspot.");
+        setupAP();
+        return;
+    }
+
+    if (_apAlwaysOn) {
+        setupAP();
     } else {
-        Serial.println("[WiFi] Connection failed! Starting fallback AP...");
+        WiFi.mode(WIFI_STA);
+    }
+
+    // Check which configured Wi-Fi networks are currently available
+    Serial.println("[WiFi] Scanning for available Wi-Fi networks...");
+    int n = WiFi.scanNetworks(false, false);
+    bool primaryAvailable = false;
+    bool defaultAvailable = false;
+
+    for (int i = 0; i < n; ++i) {
+        String foundSsid = WiFi.SSID(i);
+        if (hasPrimary && foundSsid == _staSsid) {
+            primaryAvailable = true;
+        }
+        if (hasDefault && foundSsid == _defaultStaSsid) {
+            defaultAvailable = true;
+        }
+    }
+    WiFi.scanDelete();
+
+    bool connected = false;
+    if (hasPrimary && primaryAvailable) {
+        Serial.printf("[WiFi] Primary '%s' available. Connecting...\n", _staSsid.c_str());
+        connected = connectStation(_staSsid, _staPassword);
+    } else if (hasPrimary) {
+        Serial.printf("[WiFi] Primary '%s' not available.\n", _staSsid.c_str());
+    }
+
+    if (!connected && hasDefault && defaultAvailable) {
+        Serial.printf("[WiFi] Default Wi-Fi '%s' available. Connecting...\n", _defaultStaSsid.c_str());
+        connected = connectStation(_defaultStaSsid, _defaultStaPassword);
+    } else if (!connected && hasDefault) {
+        Serial.printf("[WiFi] Default Wi-Fi '%s' not available.\n", _defaultStaSsid.c_str());
+    }
+
+    if (!connected) {
+        Serial.println("[WiFi] No configured Wi-Fi available. Opening local Wi-Fi Hotspot.");
         setupAP();
     }
 }
 
 void WiFiManager::update() {
-    // If STA is configured but disconnected, attempt non-blocking reconnect
-    if (_staSsid.length() > 0 && WiFi.status() != WL_CONNECTED) {
-        unsigned long now = millis();
-        if (now - _lastReconnectAttempt >= 15000) { // Try every 15s
-            _lastReconnectAttempt = now;
-            _reconnectAttempts++;
-            Serial.printf("[WiFi] Reconnect attempt #%u...\n", _reconnectAttempts);
-            WiFi.reconnect();
+    if (_apActive && _dnsRunning) {
+        _dnsServer.processNextRequest();
+    }
 
-            // Ensure AP stays alive if STA fails
-            if (!_apActive) {
-                setupAP();
+    bool hasPrimary = (_staSsid.length() > 0);
+    bool hasDefault = (_defaultStaSsid.length() > 0);
+    if (!hasPrimary && !hasDefault) {
+        return;
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+        if (!_mdnsStarted) startMdns();
+        _bgScanInProgress = false;
+        _reconnectAttempts = 0;
+        return;
+    }
+
+    // Ensure local AP stays alive if configured Wi-Fi is disconnected
+    if (!_apActive) {
+        setupAP();
+    }
+
+    // Avoid background STA scans while a user is actively connected to SoftAP
+    if (WiFi.softAPgetStationNum() > 0) {
+        return;
+    }
+
+    if (_bgScanInProgress) {
+        int n = WiFi.scanComplete();
+        if (n >= 0) {
+            bool primaryFound = false;
+            bool defaultFound = false;
+            for (int i = 0; i < n; ++i) {
+                String foundSsid = WiFi.SSID(i);
+                if (hasPrimary && foundSsid == _staSsid) primaryFound = true;
+                if (hasDefault && foundSsid == _defaultStaSsid) defaultFound = true;
             }
+            WiFi.scanDelete();
+            _bgScanInProgress = false;
+
+            if (primaryFound) {
+                Serial.printf("[WiFi] Reconnecting to primary '%s'...\n", _staSsid.c_str());
+                WiFi.begin(_staSsid.c_str(), _staPassword.c_str());
+            } else if (defaultFound) {
+                Serial.printf("[WiFi] Reconnecting to default '%s'...\n", _defaultStaSsid.c_str());
+                WiFi.begin(_defaultStaSsid.c_str(), _defaultStaPassword.c_str());
+            }
+        } else if (n == WIFI_SCAN_FAILED) {
+            _bgScanInProgress = false;
+        }
+        return;
+    }
+
+    unsigned long now = millis();
+    if (now - _lastReconnectAttempt >= 30000) {
+        _lastReconnectAttempt = now;
+        _reconnectAttempts++;
+        Serial.printf("[WiFi] Background availability check #%u...\n", _reconnectAttempts);
+        if (WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING) {
+            _bgScanInProgress = true;
         }
     }
 }
@@ -113,6 +227,10 @@ void WiFiManager::enableAp(bool enable) {
     if (enable) {
         setupAP();
     } else {
+        if (_dnsRunning) {
+            _dnsServer.stop();
+            _dnsRunning = false;
+        }
         WiFi.softAPdisconnect(true);
         _apActive = false;
         Serial.println("[WiFi AP] SoftAP disabled");
@@ -136,6 +254,8 @@ String WiFiManager::scanNetworksJson() {
         return "{\"scanning\":true}";
     }
 
+    _bgScanInProgress = false;
+
     JsonDocument doc;
     JsonArray arr = doc.to<JsonArray>();
 
@@ -155,6 +275,5 @@ String WiFiManager::scanNetworksJson() {
 void WiFiManager::updateCredentials(const char* ssid, const char* password) {
     _staSsid = String(ssid);
     _staPassword = String(password);
-    startStation();
+    connectBestAvailable();
 }
-

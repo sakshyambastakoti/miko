@@ -67,9 +67,16 @@ void SystemDiagnostics::serializeStatusJson(JsonDocument& doc,
 
     // Network
     JsonObject net = doc["network"].to<JsonObject>();
-    net["connected"] = (WiFi.status() == WL_CONNECTED);
-    net["ssid"] = WiFi.SSID();
-    net["ip"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
+    bool staConnected = (WiFi.status() == WL_CONNECTED);
+    wifi_mode_t wmode = WiFi.getMode();
+    bool apActive = (wmode == WIFI_AP || wmode == WIFI_AP_STA);
+    net["connected"] = staConnected;
+    net["apActive"] = apActive;
+    net["usingHotspot"] = apActive && !staConnected;
+    net["host"] = MIKO_WEB_DOMAIN;
+    net["mdns"] = String(MIKO_MDNS_NAME) + ".local";
+    net["ssid"] = staConnected ? WiFi.SSID() : "";
+    net["ip"] = staConnected ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
     net["apIp"] = WiFi.softAPIP().toString();
     net["rssi"] = getWifiRssi();
     net["mac"] = getMacAddress();

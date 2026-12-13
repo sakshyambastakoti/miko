@@ -95,5 +95,7 @@
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFiServer.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/WiFi/src/WiFiUdp.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/Network/src/NetworkUdp.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/DNSServer/src/DNSServer.h \
+ C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/AsyncUDP/src/AsyncUDP.h \
  C:/Users/ACER/.platformio/packages/framework-arduinoespressif32@src-702d0f93023d86e22d8ef62aa333f0b7/libraries/ESPmDNS/src/ESPmDNS.h \
  include/SystemDiagnostics.h include/WebAssets.h

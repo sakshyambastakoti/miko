@@ -446,7 +446,7 @@ input[type=range]::-moz-range-thumb{
             <div class="card">
               <div class="card-h"><span>NODE TELEMETRY</span><b id="telName">MIKO</b></div>
               <div class="stat"><span>Network</span><b id="telSsid">--</b></div>
-              <div class="stat"><span>IP Addr</span><b id="telIp">--</b></div>
+              <div class="stat"><span>Portal / IP</span><b id="telIp">--</b></div>
               <div class="stat"><span>Uptime</span><b id="telUptime">00:00:00</b></div>
               <div class="stat"><span>Free Heap</span><b id="telHeap">-- KB</b></div>
             </div>
@@ -606,10 +606,35 @@ input[type=range]::-moz-range-thumb{
             <input type="text" id="cfgDeviceName" class="fc" value="MIKO">
           </div>
           <div class="fg">
+            <label>Brightness Level (0–15)</label>
+            <div class="slider-row">
+              <input type="range" id="cfgBrightness" min="0" max="15" value="5" oninput="document.getElementById('cfgBrightVal').textContent=this.value">
+              <div id="cfgBrightVal" class="sval">5</div>
+            </div>
+          </div>
+          <div class="fg">
+            <label>Animation Speed Multiplier</label>
+            <div class="slider-row">
+              <input type="range" id="cfgSpeed" min="0.25" max="3.0" step="0.25" value="1.0" oninput="document.getElementById('cfgSpeedVal').textContent=this.value+'x'">
+              <div id="cfgSpeedVal" class="sval">1.0x</div>
+            </div>
+          </div>
+          <div class="fg">
+            <label>Default Boot Mode</label>
+            <select id="cfgDefaultMode" class="fc">
+              <option value="0">Library Animation</option>
+              <option value="3">Random Mode</option>
+              <option value="2">Scrolling Text</option>
+              <option value="1">Custom Animation</option>
+              <option value="6">Sand Timer</option>
+              <option value="5">Sleep / Off</option>
+            </select>
+          </div>
+          <div class="fg">
             <label>Matrix Orientation</label>
             <select id="cfgRotation" class="fc">
               <option value="0">0° Standard</option>
-              <option value="90">90° Clockwise</option>
+              <option value="90" selected>90° Clockwise (Default)</option>
               <option value="180">180° Inverted</option>
               <option value="270">270° Counter-Clockwise</option>
             </select>
@@ -622,21 +647,30 @@ input[type=range]::-moz-range-thumb{
             <label>Auto-Sleep Timeout (sec, 0 = off)</label>
             <input type="number" id="cfgAutoSleep" class="fc" value="0" min="0" max="3600">
           </div>
+          <button class="btn btn-red" style="width:100%" onclick="saveSettings(false)">Save Display Settings</button>
         </div>
 
         <div class="card">
-          <div class="card-h"><span>WI-FI GATEWAY</span></div>
+          <div class="card-h"><span>WI-FI GATEWAY</span><span>MIKO.NET</span></div>
           <div class="fg">
             <button class="btn btn-sm" onclick="scanWifi()">Scan 2.4 GHz</button>
-            <select id="cfgWifiScanList" class="fc" style="margin-top:8px;display:none" onchange="document.getElementById('cfgWifiSsid').value=this.value"></select>
+            <select id="cfgWifiScanList" class="fc" style="margin-top:8px;display:none" onchange="if(this.value)document.getElementById('cfgWifiSsid').value=this.value"></select>
           </div>
           <div class="fg">
-            <label>Wi-Fi SSID</label>
-            <input type="text" id="cfgWifiSsid" class="fc" placeholder="Network SSID">
+            <label>Primary Wi-Fi SSID</label>
+            <input type="text" id="cfgWifiSsid" class="fc" placeholder="Primary Network SSID">
           </div>
           <div class="fg">
-            <label>Wi-Fi Password</label>
+            <label>Primary Wi-Fi Password</label>
             <input type="password" id="cfgWifiPass" class="fc" placeholder="Blank keeps existing">
+          </div>
+          <div class="fg">
+            <label>Default / Fallback Wi-Fi SSID</label>
+            <input type="text" id="cfgDefaultWifiSsid" class="fc" placeholder="Used if primary is unavailable">
+          </div>
+          <div class="fg">
+            <label>Default / Fallback Wi-Fi Password</label>
+            <input type="password" id="cfgDefaultWifiPass" class="fc" placeholder="Blank keeps existing">
           </div>
           <div class="fg">
             <label>SoftAP Password (min 8 chars, optional)</label>
@@ -645,7 +679,11 @@ input[type=range]::-moz-range-thumb{
           <div class="fg">
             <label class="check"><input type="checkbox" id="cfgApAlwaysOn"> Keep Hotspot Active When Connected</label>
           </div>
-          <button class="btn btn-primary" style="width:100%" onclick="saveSettings()">Save &amp; Reboot</button>
+          <p style="font-family:var(--mono);font-size:.68rem;color:var(--text-muted);margin-bottom:10px">HOTSPOT URL: http://miko.net · LOCAL WI-FI: http://miko.local</p>
+          <div class="row-stretch">
+            <button class="btn" onclick="saveSettings(false)">Save Settings</button>
+            <button class="btn btn-primary" onclick="saveSettings(true)">Save &amp; Reboot</button>
+          </div>
         </div>
       </section>
 
@@ -771,7 +809,7 @@ function initWebSocket(){
 function handleStatus(st){
   if(st.network){
     document.getElementById('telSsid').textContent=st.network.connected?st.network.ssid:'Hotspot';
-    document.getElementById('telIp').textContent=st.network.ip;
+    document.getElementById('telIp').textContent=st.network.usingHotspot?(st.network.host||'miko.net'):st.network.ip;
   }
   if(st.system){
     document.getElementById('telUptime').textContent=st.system.uptimeStr;
@@ -946,11 +984,23 @@ function deleteCustomAnim(id){
 function loadSettings(){
   fetch('/api/config').then(r=>r.json()).then(cfg=>{
     document.getElementById('cfgDeviceName').value=cfg.deviceName||'MIKO';
-    document.getElementById('cfgRotation').value=cfg.rotation||0;
+    const b=(cfg.brightness!==undefined&&cfg.brightness!==null)?cfg.brightness:5;
+    document.getElementById('cfgBrightness').value=b;
+    document.getElementById('cfgBrightVal').textContent=b;
+    const sp=(cfg.speed!==undefined&&cfg.speed!==null)?cfg.speed:1.0;
+    document.getElementById('cfgSpeed').value=sp;
+    document.getElementById('cfgSpeedVal').textContent=sp+'x';
+    document.getElementById('cfgDefaultMode').value=(cfg.defaultMode!==undefined&&cfg.defaultMode!==null)?cfg.defaultMode:0;
+    document.getElementById('cfgRotation').value=(cfg.rotation!==undefined&&cfg.rotation!==null)?cfg.rotation:90;
     document.getElementById('cfgFlipH').checked=!!cfg.flipH;
     document.getElementById('cfgFlipV').checked=!!cfg.flipV;
     document.getElementById('cfgAutoSleep').value=cfg.autoSleep||0;
     document.getElementById('cfgWifiSsid').value=cfg.wifiSsid||'';
+    document.getElementById('cfgWifiPass').value='';
+    document.getElementById('cfgWifiPass').placeholder=cfg.hasWifiPassword?'Saved (blank keeps existing)':'Password (if secured)';
+    document.getElementById('cfgDefaultWifiSsid').value=cfg.defaultWifiSsid||'';
+    document.getElementById('cfgDefaultWifiPass').value='';
+    document.getElementById('cfgDefaultWifiPass').placeholder=cfg.hasDefaultWifiPassword?'Saved (blank keeps existing)':'Password (if secured)';
     document.getElementById('cfgApPass').value=cfg.apPassword||'';
     document.getElementById('cfgApAlwaysOn').checked=!!cfg.apAlwaysOn;
   });
@@ -962,23 +1012,42 @@ function scanWifi(){
     if(res&&res.scanning){setTimeout(scanWifi,650);return;}
     const list=Array.isArray(res)?res:[];
     sel.innerHTML='<option value="">-- Select Network --</option>';
-    list.forEach(n=>{sel.innerHTML+=`<option value="${n.ssid}">${n.ssid} (${n.rssi} dBm)${n.secure?' [Lock]':''}</option>`;});
+    list.forEach(n=>{
+      const o=document.createElement('option');
+      o.value=n.ssid;
+      o.textContent=`${n.ssid} (${n.rssi} dBm)${n.secure?' [Lock]':''}`;
+      sel.appendChild(o);
+    });
   }).catch(()=>{sel.innerHTML='<option value="">Scan failed</option>';});
 }
-function saveSettings(){
+function saveSettings(reboot){
   const payload={
     deviceName:document.getElementById('cfgDeviceName').value,
+    brightness:+document.getElementById('cfgBrightness').value,
+    speed:parseFloat(document.getElementById('cfgSpeed').value),
+    defaultMode:+document.getElementById('cfgDefaultMode').value,
     rotation:+document.getElementById('cfgRotation').value,
     flipH:document.getElementById('cfgFlipH').checked,
     flipV:document.getElementById('cfgFlipV').checked,
     autoSleep:+document.getElementById('cfgAutoSleep').value,
     wifiSsid:document.getElementById('cfgWifiSsid').value,
     wifiPassword:document.getElementById('cfgWifiPass').value,
+    defaultWifiSsid:document.getElementById('cfgDefaultWifiSsid').value,
+    defaultWifiPassword:document.getElementById('cfgDefaultWifiPass').value,
     apPassword:document.getElementById('cfgApPass').value,
     apAlwaysOn:document.getElementById('cfgApAlwaysOn').checked
   };
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-    .then(r=>r.json()).then(()=>{toast('SAVED · REBOOTING');fetch('/api/restart',{method:'POST'});});
+    .then(r=>r.json()).then(res=>{
+      if(res&&res.error){toast('SAVE FAILED');return;}
+      if(reboot){
+        toast('SAVED · REBOOTING');
+        fetch('/api/restart',{method:'POST'});
+      }else{
+        toast('SETTINGS SAVED');
+        loadSettings();
+      }
+    }).catch(()=>toast('SAVE ERROR'));
 }
 
 /* OTA */

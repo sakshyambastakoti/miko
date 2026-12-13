@@ -29,7 +29,8 @@ void setup() {
 
   // Initialize Display Driver & Animation Engine
   display.begin();
-  display.setBrightness(5);
+  display.setBrightness(MIKO_DEFAULT_BRIGHTNESS);
+  display.setOrientation(MIKO_DEFAULT_ROTATION, false, false);
 
   // Show initial boot splash pattern (smile)
   uint8_t bootSplash[8] = {0x3C, 0x42, 0xA5, 0x81, 0x81, 0x99, 0x42, 0x3C};
@@ -108,8 +109,9 @@ void setup() {
 
     if (wifiMgr.isApActive()) {
       engine.playBuiltinById("wifi_portal");
-      Serial.printf("[WiFi AP] Portal open -> SSID: %s (192.168.4.1)\n",
-                    wifiMgr.getApSsid().c_str());
+      Serial.printf("[WiFi AP] Portal open -> SSID: %s (http://%s | %s)\n",
+                    wifiMgr.getApSsid().c_str(), MIKO_WEB_DOMAIN,
+                    wifiMgr.getIpAddress().c_str());
     } else {
       // Brief AP-off X indicator before returning to Library playback
       uint8_t offIcon[8] = {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81};
@@ -127,12 +129,20 @@ void setup() {
 
   // Start Animation Engine
   engine.begin();
-  engine.setMode((DisplayMode)config.defaultMode);
+  if (wifiMgr.isUsingHotspot()) {
+    engine.playBuiltinById("wifi_portal");
+    Serial.printf("[WiFi AP] Using Hotspot -> Matrix screen updated (http://%s)\n",
+                  MIKO_WEB_DOMAIN);
+  } else {
+    engine.setMode((DisplayMode)config.defaultMode);
+  }
 
   Serial.println("[System] Boot complete! MIKO is ready.");
 }
 
 void loop() {
+  static bool lastUsingHotspot = wifiMgr.isUsingHotspot();
+
   webServer.lock();
 
   // 1. Non-blocking button polling & event dispatch
@@ -149,9 +159,24 @@ void loop() {
 
   webServer.unlock();
 
-  // 4. Wi-Fi connection monitor & auto-reconnect
+  // 4. Wi-Fi connection monitor, DNS portal, and auto-reconnect
   wifiMgr.update();
 
-  // 5. WebSocket cleanup, periodic status push, and deferred restart
+  // 5. Update Hotspot screen on the matrix when entering/leaving Hotspot mode
+  bool usingHotspot = wifiMgr.isUsingHotspot();
+  if (usingHotspot != lastUsingHotspot) {
+    lastUsingHotspot = usingHotspot;
+    webServer.lock();
+    if (usingHotspot) {
+      engine.playBuiltinById("wifi_portal");
+      Serial.printf("[WiFi AP] Hotspot active -> Matrix screen updated (http://%s)\n",
+                    MIKO_WEB_DOMAIN);
+    } else if (strcmp(engine.getActiveAnimationId(), "wifi_portal") == 0) {
+      engine.setMode((DisplayMode)config.defaultMode);
+    }
+    webServer.unlock();
+  }
+
+  // 6. WebSocket cleanup, periodic status push, and deferred restart
   webServer.update();
 }
