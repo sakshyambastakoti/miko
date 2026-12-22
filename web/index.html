@@ -357,6 +357,48 @@ input[type=range]::-moz-range-thumb{
 .hotspot-bar .hp-dot{width:7px;height:7px;background:var(--nothing-red);box-shadow:0 0 8px var(--led-glow)}
 .hotspot-bar .hp-url{color:var(--nothing-red)}
 
+.del-btn{
+  position:absolute;top:6px;right:34px;z-index:2;width:24px;height:24px;
+  background:rgba(2,2,3,.78);border:1px solid var(--border-color);color:#a1a1aa;
+  font-family:var(--mono);font-size:.78rem;line-height:1;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .12s;
+}
+.del-btn:hover{border-color:var(--nothing-red);color:#ff4444;background:rgba(60,0,0,.85)}
+.lib-def-tag{
+  display:inline-block;margin-left:4px;padding:1px 4px;
+  border:1px solid var(--nothing-red);color:var(--nothing-red);
+  font-family:var(--mono);font-size:.5rem;font-weight:800;vertical-align:middle;
+}
+.trash-box{
+  display:none;margin-top:12px;padding:10px;background:var(--bg-input);
+  border:1px dashed var(--border-frame);
+}
+.trash-box.show{display:block}
+.trash-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-family:var(--mono);font-size:.66rem;font-weight:700;color:var(--text-muted);
+  text-transform:uppercase;margin-bottom:8px;
+}
+.trash-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:.78rem;
+}
+.trash-row:last-child{border-bottom:none}
+.preset-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.preset-chip{
+  padding:6px 10px;background:var(--bg-secondary);color:var(--text-secondary);
+  border:1px solid var(--border-color);font-family:var(--mono);font-size:.68rem;
+  font-weight:700;cursor:pointer;min-height:34px;transition:all .12s;
+}
+.preset-chip:hover{border-color:var(--border-active);color:var(--text-main)}
+.preset-chip.active{background:var(--nothing-red);color:#fff;border-color:var(--nothing-red)}
+.guide-row{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:.76rem;
+}
+.guide-row:last-child{border-bottom:none;padding-bottom:0}
+.guide-row code{font-family:var(--mono);font-size:.68rem;color:var(--nothing-red);font-weight:700}
+
 /* Progress, Output & Toast */
 .pbar{width:100%;height:8px;background:var(--bg-input);border:1px solid var(--border-color);overflow:hidden;margin:10px 0}
 .pfill{height:100%;width:0%;background:var(--nothing-red);transition:width .16s}
@@ -464,6 +506,10 @@ input[type=range]::-moz-range-thumb{
               <button class="btn btn-sm" onclick="apiControl({next:true})">Next</button>
               <button class="btn btn-sm" id="btnPower" onclick="togglePower()">Sleep</button>
             </div>
+            <div class="row-stretch" style="margin-top:8px">
+              <button class="btn btn-sm" id="btnPinDefault" onclick="setActiveAsDefault()">Set Boot Default</button>
+              <button class="btn btn-sm" onclick="triggerDeepSleep()">Deep Sleep Now</button>
+            </div>
           </div>
 
           <div>
@@ -495,6 +541,7 @@ input[type=range]::-moz-range-thumb{
               <div class="stat"><span>Network</span><b id="telSsid">--</b></div>
               <div class="stat"><span>Portal / IP</span><b id="telIp"><a href="http://miko.local" style="color:inherit;text-decoration:underline">miko.local</a></b></div>
               <div class="stat"><span>CPU Clock</span><b id="telCpu">-- MHz</b></div>
+              <div class="stat"><span>Auto Sleep</span><b id="telSleep">--</b></div>
               <div class="stat"><span>Uptime</span><b id="telUptime">00:00:00</b></div>
               <div class="stat"><span>Free Heap</span><b id="telHeap">-- KB</b></div>
             </div>
@@ -633,10 +680,18 @@ input[type=range]::-moz-range-thumb{
               <input type="text" id="libSearch" class="fc" placeholder="Search animations..." oninput="renderBuiltinLibrary()">
               <button class="btn btn-red btn-sm" onclick="shuffleLibraryAnim()">Shuffle</button>
               <button class="btn btn-sm" onclick="apiControl({mode:3});toast('AUTO-CYCLE ON')">Auto-Cycle</button>
+              <button class="btn btn-sm" id="btnTrashToggle" onclick="toggleTrashDrawer()" style="display:none">Trash (0)</button>
             </div>
             <div class="cat-pills" id="libCatPills"></div>
           </div>
           <div class="lib-grid" id="builtinLibrary"></div>
+          <div id="trashBox" class="trash-box">
+            <div class="trash-head">
+              <span>Deleted Built-in Presets</span>
+              <button type="button" class="btn btn-sm" onclick="restoreBuiltinAnim(null)">Restore All</button>
+            </div>
+            <div id="trashList"></div>
+          </div>
         </div>
         <div class="card">
           <div class="card-h"><span>USER SAVED</span><span>LITTLEFS</span></div>
@@ -678,13 +733,17 @@ input[type=range]::-moz-range-thumb{
           <div class="fg">
             <label>Default Boot Mode</label>
             <select id="cfgDefaultMode" class="fc">
-              <option value="0">Library Animation</option>
+              <option value="0">Predefined Library Animation</option>
               <option value="3">Random Mode</option>
               <option value="2">Scrolling Text</option>
               <option value="1">Custom Animation</option>
               <option value="6">Sand Timer</option>
-              <option value="5">Sleep / Off</option>
+              <option value="5">Screen Off</option>
             </select>
+          </div>
+          <div class="fg">
+            <label>Predefined Startup Animation</label>
+            <select id="cfgDefaultAnimId" class="fc"></select>
           </div>
           <div class="fg">
             <label>Matrix Orientation</label>
@@ -699,11 +758,42 @@ input[type=range]::-moz-range-thumb{
             <label class="check"><input type="checkbox" id="cfgFlipH"> Flip Horizontal</label>
             <label class="check"><input type="checkbox" id="cfgFlipV"> Flip Vertical</label>
           </div>
-          <div class="fg">
-            <label>Auto-Sleep Timeout (sec, 0 = off)</label>
-            <input type="number" id="cfgAutoSleep" class="fc" value="0" min="0" max="3600">
-          </div>
           <button class="btn btn-red" style="width:100%" onclick="saveSettings(false)">Save Display Settings</button>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><span>BATTERY &amp; DEEP SLEEP</span><span>BAG MODE</span></div>
+          <div class="fg">
+            <label class="check"><input type="checkbox" id="cfgDeepSleep" checked> Real ESP32 Deep Sleep on Idle (&micro;A standby, button wakes)</label>
+          </div>
+          <div class="fg">
+            <label>Deep Sleep After Idle (seconds, 0 = Never)</label>
+            <input type="number" id="cfgAutoSleep" class="fc" value="120" min="0" max="3600" oninput="syncSleepPresetChips()">
+            <div class="preset-chips" id="sleepChips">
+              <button type="button" class="preset-chip" data-sec="30" onclick="pickSleepPreset(30)">30s</button>
+              <button type="button" class="preset-chip" data-sec="60" onclick="pickSleepPreset(60)">1m</button>
+              <button type="button" class="preset-chip" data-sec="120" onclick="pickSleepPreset(120)">2m Default</button>
+              <button type="button" class="preset-chip" data-sec="300" onclick="pickSleepPreset(300)">5m</button>
+              <button type="button" class="preset-chip" data-sec="600" onclick="pickSleepPreset(600)">10m</button>
+              <button type="button" class="preset-chip" data-sec="0" onclick="pickSleepPreset(0)">Never</button>
+            </div>
+          </div>
+          <div class="fg">
+            <label class="check"><input type="checkbox" id="cfgWifiAutoConnect"> Auto-Connect Saved Wi-Fi on Boot (Off = max battery)</label>
+          </div>
+          <div class="row-stretch">
+            <button class="btn btn-primary" onclick="saveSettings(false)">Save Power Rules</button>
+            <button class="btn btn-red" onclick="triggerDeepSleep()">Deep Sleep Now</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><span>BUTTON CONTROLS</span><span>1-KEY UI</span></div>
+          <div class="guide-row"><code>1× CLICK</code><span>Next animation (or Wake / Flip Timer)</span></div>
+          <div class="guide-row"><code>2× CLICK</code><span>Cycle mode (Library / Random / Text / Off)</span></div>
+          <div class="guide-row"><code>3× CLICK</code><span>Start 24s Sand Hourglass Timer</span></div>
+          <div class="guide-row"><code>HOLD 2 SEC</code><span>Open / Disconnect Saved Wi-Fi</span></div>
+          <div class="guide-row"><code>HOLD 4 SEC</code><span>Toggle Hotspot Portal (http://miko.local)</span></div>
         </div>
 
         <div class="card">
@@ -776,8 +866,8 @@ let dashLeds=[],editorLeds=[],studioLeds=[];
 let editorGrid=[0,0,0,0,0,0,0,0];
 let studioFrames=[{data:[0x3C,0x42,0xA5,0x81,0x81,0x99,0x42,0x3C],duration:250}];
 let selectedFrameIdx=0,painting=false,paintVal=1,speedTimer=null,brightTimer=null;
-let builtinCache=[],customCache=[],activeAnimId='',activeModeIdx=0;
-let activeLibCat='ALL',libPrevTimer=null,libAnimItems=[];
+let builtinCache=[],hiddenCache=[],customCache=[],activeAnimId='',defaultAnimId='beating_heart',activeModeIdx=0;
+let activeLibCat='ALL',libPrevTimer=null,libAnimItems=[],trashOpen=false;
 let libFavs=[];try{libFavs=JSON.parse(localStorage.getItem('miko_favs')||'[]');if(!Array.isArray(libFavs))libFavs=[];}catch(e){libFavs=[];}
 
 function syncThemeUI(){
@@ -889,6 +979,14 @@ function handleStatus(st){
     document.getElementById('telUptime').textContent=st.system.uptimeStr;
     document.getElementById('telHeap').textContent=Math.round(st.system.freeHeap/1024)+' KB';
   }
+  if(st.power){
+    const slEl=document.getElementById('telSleep');
+    if(slEl){
+      const sec=st.power.autoSleepSec||0;
+      slEl.textContent=sec>0?(sec+'s'+(st.power.deepSleep?' (Deep)':' (Off)')):'Never';
+    }
+  }
+  if(st.defaultAnimId)defaultAnimId=st.defaultAnimId;
   if(st.deviceName)document.getElementById('telName').textContent=st.deviceName;
   if(st.mode!==undefined){
     activeModeIdx=st.mode;
@@ -945,6 +1043,19 @@ function setSpeed(v){
 
 function togglePlayPause(){isPlaying=!isPlaying;apiControl({pause:!isPlaying});}
 function togglePower(){apiControl({power:!isPowered});}
+function triggerDeepSleep(){
+  if(!confirm('Put MIKO into Deep Sleep now? Press the physical button to wake it up.'))return;
+  apiControl({deepSleep:true});
+  toast('ENTERING DEEP SLEEP');
+}
+function setActiveAsDefault(){
+  if(!activeAnimId||activeModeIdx!==0){toast('PICK A BUILT-IN ANIM FIRST');return;}
+  fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({defaultMode:0,defaultAnimId:activeAnimId})})
+    .then(r=>r.json()).then(res=>{
+      if(res&&res.status==='saved'){defaultAnimId=activeAnimId;toast('BOOT DEFAULT UPDATED');if(currentTab==='library')renderBuiltinLibrary();}
+      else toast('SAVE FAILED');
+    }).catch(()=>toast('SAVE ERROR'));
+}
 
 /* Editor */
 function onEditorPaint(r,c,forced){
@@ -1133,12 +1244,17 @@ function renderBuiltinLibrary(){
   const now=performance.now();
   filtered.forEach(it=>{
     const isPlayingNow=(it.id===activeAnimId&&activeModeIdx===0);
+    const isDef=(it.id===defaultAnimId);
     const isFav=libFavs.includes(it.id);
     const c=document.createElement('div');
     c.className='lib-card'+(isPlayingNow?' playing':'');
     c.dataset.id=it.id;
     c.onclick=()=>{activeAnimId=it.id;activeModeIdx=0;apiControl({animId:it.id,mode:0});syncLibraryPlayingState();toast('PLAY: '+it.name);};
     if(isPlayingNow){const lv=document.createElement('span');lv.className='lib-live';lv.textContent='LIVE';c.appendChild(lv);}
+    const db=document.createElement('button');
+    db.type='button';db.className='del-btn';db.title='Remove from library';db.innerHTML='&times;';
+    db.onclick=(e)=>deleteBuiltinAnim(it.id,it.name,e);
+    c.appendChild(db);
     const fb=document.createElement('button');
     fb.type='button';fb.className='fav-btn'+(isFav?' on':'');fb.title='Favorite';fb.innerHTML=isFav?'&#9733;':'&#9734;';
     fb.onclick=(e)=>toggleFav(it.id,e);
@@ -1153,9 +1269,57 @@ function renderBuiltinLibrary(){
       libAnimItems.push({canvas:cv,frames:rows,durs,idx:0,nextAt:now+(durs[0]||180),custom:false});
     }
     const foot=document.createElement('div');foot.className='lib-foot';
-    foot.innerHTML=`<div><div class="lib-name">${it.name}</div><div class="lib-meta">${it.category} · ${it.frames}F</div></div>`;
+    foot.innerHTML=`<div><div class="lib-name">${it.name}${isDef?'<span class="lib-def-tag">BOOT</span>':''}</div><div class="lib-meta">${it.category} · ${it.frames}F</div></div>`;
     c.appendChild(foot);
     b.appendChild(c);
+  });
+}
+function deleteBuiltinAnim(id,name,evt){
+  evt.stopPropagation();
+  if(builtinCache.length<=1){toast('KEEP >= 1 ANIMATION');return;}
+  if(!confirm('Remove "'+name+'" from the library? (You can restore it anytime from Trash)'))return;
+  fetch('/api/animations/builtin?id='+encodeURIComponent(id),{method:'DELETE'})
+    .then(r=>r.json()).then(res=>{
+      if(res&&res.error){toast(res.error.toUpperCase());return;}
+      toast('REMOVED: '+name);
+      loadLibraries();
+    }).catch(()=>toast('DELETE FAILED'));
+}
+function restoreBuiltinAnim(id){
+  fetch('/api/animations/builtin/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(id?{id}:{})})
+    .then(r=>r.json()).then(res=>{
+      if(res&&res.error){toast('RESTORE FAILED');return;}
+      toast(id?'RESTORED':'ALL RESTORED');
+      loadLibraries();
+    }).catch(()=>toast('RESTORE ERROR'));
+}
+function toggleTrashDrawer(){
+  trashOpen=!trashOpen;
+  const tb=document.getElementById('trashBox');
+  if(tb)tb.classList.toggle('show',trashOpen);
+}
+function renderTrashDrawer(){
+  const btn=document.getElementById('btnTrashToggle');
+  const box=document.getElementById('trashBox');
+  const list=document.getElementById('trashList');
+  if(!btn||!box||!list)return;
+  if(!hiddenCache.length){
+    btn.style.display='none';
+    trashOpen=false;
+    box.classList.remove('show');
+    list.innerHTML='';
+    return;
+  }
+  btn.style.display='inline-flex';
+  btn.textContent=`Trash (${hiddenCache.length})`;
+  box.classList.toggle('show',trashOpen);
+  list.innerHTML='';
+  hiddenCache.forEach(it=>{
+    const row=document.createElement('div');row.className='trash-row';
+    const lbl=document.createElement('span');lbl.textContent=`${it.name} (${it.category})`;
+    const rb=document.createElement('button');rb.type='button';rb.className='btn btn-sm';rb.textContent='Restore';
+    rb.onclick=()=>restoreBuiltinAnim(it.id);
+    row.appendChild(lbl);row.appendChild(rb);list.appendChild(row);
   });
 }
 function shuffleLibraryAnim(){
@@ -1167,12 +1331,15 @@ function shuffleLibraryAnim(){
   toast('SHUFFLE: '+pick.name);
 }
 function loadLibraries(){
-  fetch('/api/animations/builtin').then(r=>r.json()).then(list=>{
-    builtinCache=Array.isArray(list)?list:[];
+  fetch('/api/animations/builtin?includeHidden=1').then(r=>r.json()).then(list=>{
+    const all=Array.isArray(list)?list:[];
+    builtinCache=all.filter(x=>!x.hidden);
+    hiddenCache=all.filter(x=>!!x.hidden);
     const badge=document.getElementById('libCountBadge');
     if(badge)badge.textContent=builtinCache.length+' BUILT-IN';
     renderCategoryPills();
     renderBuiltinLibrary();
+    renderTrashDrawer();
   }).catch(()=>{});
   fetch('/api/animations/custom').then(r=>r.json()).then(list=>{
     customCache=Array.isArray(list)?list:[];
@@ -1193,7 +1360,15 @@ function loadLibraries(){
         libAnimItems.push({canvas:cv,frames:rows,durs,idx:0,nextAt:now+(durs[0]||200),custom:true});
       }
       const info=document.createElement('div');
-      info.innerHTML=`<div class="lib-name">${it.name}</div><div class="lib-meta">${rows.length}F · CUSTOM</div><div class="row-stretch" style="margin-top:8px"><button class="btn btn-red btn-sm" onclick="event.stopPropagation();apiControl({customId:'${it.id}',mode:1});toast('PLAY: ${it.name}')">Play</button><button class="btn btn-sm" onclick="event.stopPropagation();deleteCustomAnim('${it.id}')">Del</button></div>`;
+      const nm=document.createElement('div');nm.className='lib-name';nm.textContent=it.name;
+      const mt=document.createElement('div');mt.className='lib-meta';mt.textContent=rows.length+'F · CUSTOM';
+      const act=document.createElement('div');act.className='row-stretch';act.style.marginTop='8px';
+      const pb=document.createElement('button');pb.type='button';pb.className='btn btn-red btn-sm';pb.textContent='Play';
+      pb.onclick=(e)=>{e.stopPropagation();apiControl({customId:it.id,mode:1});toast('PLAY: '+it.name);};
+      const db=document.createElement('button');db.type='button';db.className='btn btn-sm';db.textContent='Del';
+      db.onclick=(e)=>{e.stopPropagation();deleteCustomAnim(it.id);};
+      act.appendChild(pb);act.appendChild(db);
+      info.appendChild(nm);info.appendChild(mt);info.appendChild(act);
       c.appendChild(info);
       d.appendChild(c);
     });
@@ -1205,6 +1380,33 @@ function deleteCustomAnim(id){
 }
 
 /* Settings */
+function pickSleepPreset(sec){
+  document.getElementById('cfgAutoSleep').value=sec;
+  syncSleepPresetChips();
+}
+function syncSleepPresetChips(){
+  const val=parseInt(document.getElementById('cfgAutoSleep').value,10);
+  document.querySelectorAll('#sleepChips .preset-chip').forEach(ch=>{
+    ch.classList.toggle('active',parseInt(ch.dataset.sec,10)===val);
+  });
+}
+function populateDefaultAnimSelect(selectedId){
+  const sel=document.getElementById('cfgDefaultAnimId');
+  if(!sel)return;
+  const fill=(list)=>{
+    sel.innerHTML='';
+    list.forEach(it=>{
+      const o=document.createElement('option');
+      o.value=it.id;o.textContent=`${it.name} (${it.category})`;
+      sel.appendChild(o);
+    });
+    if(selectedId)sel.value=selectedId;
+  };
+  if(builtinCache.length){fill(builtinCache);return;}
+  fetch('/api/animations/builtin').then(r=>r.json()).then(list=>{
+    if(Array.isArray(list)){builtinCache=list;fill(list);}
+  }).catch(()=>{});
+}
 function loadSettings(){
   fetch('/api/config').then(r=>r.json()).then(cfg=>{
     document.getElementById('cfgDeviceName').value=cfg.deviceName||'MIKO';
@@ -1215,10 +1417,15 @@ function loadSettings(){
     document.getElementById('cfgSpeed').value=sp;
     document.getElementById('cfgSpeedVal').textContent=sp+'x';
     document.getElementById('cfgDefaultMode').value=(cfg.defaultMode!==undefined&&cfg.defaultMode!==null)?cfg.defaultMode:0;
+    defaultAnimId=cfg.defaultAnimId||'beating_heart';
+    populateDefaultAnimSelect(defaultAnimId);
     document.getElementById('cfgRotation').value=(cfg.rotation!==undefined&&cfg.rotation!==null)?cfg.rotation:90;
     document.getElementById('cfgFlipH').checked=!!cfg.flipH;
     document.getElementById('cfgFlipV').checked=!!cfg.flipV;
-    document.getElementById('cfgAutoSleep').value=cfg.autoSleep||0;
+    document.getElementById('cfgAutoSleep').value=(cfg.autoSleep!==undefined&&cfg.autoSleep!==null)?cfg.autoSleep:120;
+    document.getElementById('cfgDeepSleep').checked=(cfg.deepSleep!==false);
+    document.getElementById('cfgWifiAutoConnect').checked=!!cfg.wifiAutoConnect;
+    syncSleepPresetChips();
     document.getElementById('cfgWifiSsid').value=cfg.wifiSsid||'';
     document.getElementById('cfgWifiPass').value='';
     document.getElementById('cfgWifiPass').placeholder=cfg.hasWifiPassword?'Saved (blank keeps existing)':'Password (if secured)';
@@ -1245,15 +1452,19 @@ function scanWifi(){
   }).catch(()=>{sel.innerHTML='<option value="">Scan failed</option>';});
 }
 function saveSettings(reboot){
+  const defAnimSel=document.getElementById('cfgDefaultAnimId');
   const payload={
     deviceName:document.getElementById('cfgDeviceName').value,
     brightness:+document.getElementById('cfgBrightness').value,
     speed:parseFloat(document.getElementById('cfgSpeed').value),
     defaultMode:+document.getElementById('cfgDefaultMode').value,
+    defaultAnimId:(defAnimSel&&defAnimSel.value)?defAnimSel.value:defaultAnimId,
     rotation:+document.getElementById('cfgRotation').value,
     flipH:document.getElementById('cfgFlipH').checked,
     flipV:document.getElementById('cfgFlipV').checked,
     autoSleep:+document.getElementById('cfgAutoSleep').value,
+    deepSleep:document.getElementById('cfgDeepSleep').checked,
+    wifiAutoConnect:document.getElementById('cfgWifiAutoConnect').checked,
     wifiSsid:document.getElementById('cfgWifiSsid').value,
     wifiPassword:document.getElementById('cfgWifiPass').value,
     defaultWifiSsid:document.getElementById('cfgDefaultWifiSsid').value,
