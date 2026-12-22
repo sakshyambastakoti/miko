@@ -7,9 +7,13 @@
 #define MIKO_DEVICE_NAME        "MIKO"
 #define MIKO_AP_SSID_PREFIX     "MIKO-Keychain-"
 #define MIKO_MDNS_NAME          "miko"
-#define MIKO_WEB_DOMAIN         "miko.net"
+#define MIKO_WEB_DOMAIN         "miko.local"
+#define MIKO_CPU_FREQ_IDLE_MHZ  80   // Power-saving clock for offline animations
+#define MIKO_CPU_FREQ_WIFI_MHZ  240  // Full clock for Wi-Fi, Hotspot, and Web Studio
 #define MIKO_DEFAULT_BRIGHTNESS 5
 #define MIKO_DEFAULT_ROTATION   90
+#define MIKO_DEFAULT_ANIM_ID    "beating_heart"
+#define MIKO_DEFAULT_SLEEP_SEC  120  // 2 min default idle timeout -> Deep Sleep
 
 // Hardware Pin Assignments
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -34,11 +38,13 @@
 // Button Timings (milliseconds)
 #define BTN_DEBOUNCE_MS         50
 #define BTN_DOUBLE_CLICK_MS     380
-#define BTN_LONG_PRESS_MS       1800
+#define BTN_HOLD_2S_MS          2000
+#define BTN_HOLD_4S_MS          4000
 
 // Storage Paths
 #define CONFIG_FILE_PATH        "/config.json"
 #define ANIMATIONS_FILE_PATH    "/animations.json"
+#define HIDDEN_ANIMS_FILE_PATH  "/hidden_anims.json"
 
 // Display Modes
 enum DisplayMode {
@@ -48,7 +54,8 @@ enum DisplayMode {
     MODE_RANDOM = 3,     // Randomly cycles through animations
     MODE_STATIC = 4,     // Single static 8x8 frame (e.g. live editor)
     MODE_OFF = 5,        // Display sleeping / power saving
-    MODE_TIMER = 6       // Sand hourglass countdown timer
+    MODE_TIMER = 6,      // Sand hourglass countdown timer
+    MODE_HOTSPOT = 7     // Dedicated Hotspot / AP broadcast beacon animation
 };
 
 // Device Configuration Struct
@@ -66,5 +73,8 @@ struct DeviceConfig {
     bool flipVertical;
     float speedMultiplier;      // 0.25 to 4.0
     uint8_t defaultMode;        // Default DisplayMode on boot
+    char defaultAnimId[32];     // Predefined startup animation ID
     uint16_t autoSleepSec;      // 0 = disabled, otherwise seconds before sleep
+    bool deepSleepEnabled;      // true = real ESP32 Deep Sleep, false = display off only
+    bool wifiAutoConnect;       // true = try saved Wi-Fi on boot, false = button-only (saves power)
 };

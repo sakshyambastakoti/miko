@@ -35,7 +35,10 @@ void StorageManager::resetConfigToDefaults(DeviceConfig& config) {
     config.flipVertical = false;
     config.speedMultiplier = 1.0f;
     config.defaultMode = MODE_LIBRARY;
-    config.autoSleepSec = 0;
+    strncpy(config.defaultAnimId, MIKO_DEFAULT_ANIM_ID, sizeof(config.defaultAnimId) - 1);
+    config.autoSleepSec = MIKO_DEFAULT_SLEEP_SEC;
+    config.deepSleepEnabled = true;
+    config.wifiAutoConnect = false;
 }
 
 bool StorageManager::loadConfig(DeviceConfig& config) {
@@ -95,7 +98,13 @@ bool StorageManager::loadConfig(DeviceConfig& config) {
     config.flipVertical = doc["flipV"] | false;
     config.speedMultiplier = doc["speed"] | 1.0f;
     config.defaultMode = doc["defaultMode"] | (uint8_t)MODE_LIBRARY;
-    config.autoSleepSec = doc["autoSleep"] | 0;
+    if (doc["defaultAnimId"].is<const char*>()) {
+        strncpy(config.defaultAnimId, doc["defaultAnimId"], sizeof(config.defaultAnimId) - 1);
+        config.defaultAnimId[sizeof(config.defaultAnimId) - 1] = '\0';
+    }
+    config.autoSleepSec = doc["autoSleep"].is<int>() ? (uint16_t)doc["autoSleep"].as<int>() : MIKO_DEFAULT_SLEEP_SEC;
+    config.deepSleepEnabled = doc["deepSleep"].is<bool>() ? doc["deepSleep"].as<bool>() : true;
+    config.wifiAutoConnect = doc["wifiAutoConnect"].is<bool>() ? doc["wifiAutoConnect"].as<bool>() : false;
 
     Serial.println("[Config] Loaded successfully");
     return true;
@@ -124,7 +133,10 @@ bool StorageManager::saveConfig(const DeviceConfig& config) {
     doc["flipV"] = config.flipVertical;
     doc["speed"] = config.speedMultiplier;
     doc["defaultMode"] = config.defaultMode;
+    doc["defaultAnimId"] = config.defaultAnimId;
     doc["autoSleep"] = config.autoSleepSec;
+    doc["deepSleep"] = config.deepSleepEnabled;
+    doc["wifiAutoConnect"] = config.wifiAutoConnect;
 
     if (serializeJson(doc, file) == 0) {
         Serial.println("[Config] Failed to write JSON to file");
@@ -195,6 +207,7 @@ bool StorageManager::loadCustomAnimations(std::vector<CustomAnimation>& list) {
 }
 
 bool StorageManager::saveCustomAnimation(const CustomAnimation& anim) {
+    if (anim.frameCount == 0 || strlen(anim.id) == 0) return false;
     std::vector<CustomAnimation> list;
     loadCustomAnimations(list);
 
@@ -303,6 +316,48 @@ String StorageManager::getCustomAnimationsJson() {
     String content = file.readString();
     file.close();
     return content.length() > 0 ? content : "[]";
+}
+
+bool StorageManager::loadHiddenAnimations() {
+    clearAllHiddenBuiltinAnimations();
+    if (!_fsMounted && !begin()) return false;
+    if (!LittleFS.exists(HIDDEN_ANIMS_FILE_PATH)) return true;
+
+    File file = LittleFS.open(HIDDEN_ANIMS_FILE_PATH, "r");
+    if (!file) return false;
+
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, file);
+    file.close();
+    if (err || !doc.is<JsonArray>()) return false;
+
+    for (JsonVariant v : doc.as<JsonArray>()) {
+        if (v.is<const char*>()) {
+            setBuiltinAnimationHidden(v.as<const char*>(), true);
+        }
+    }
+    return true;
+}
+
+bool StorageManager::saveHiddenAnimations() {
+    if (!_fsMounted && !begin()) return false;
+
+    File file = LittleFS.open(HIDDEN_ANIMS_FILE_PATH, "w");
+    if (!file) return false;
+
+    JsonDocument doc;
+    JsonArray arr = doc.to<JsonArray>();
+    for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
+        if (isBuiltinAnimationHidden(i)) {
+            const AnimationDef* def = getBuiltinAnimation(i);
+            if (def) arr.add(def->id);
+        }
+    }
+
+    bool ok = (serializeJson(doc, file) > 0);
+    file.close();
+    refreshStats();
+    return ok;
 }
 
 size_t StorageManager::getTotalBytes() {

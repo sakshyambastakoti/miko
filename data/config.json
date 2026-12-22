@@ -12,6 +12,9 @@
   "flipV": false,
   "speed": 1.0,
   "defaultMode": 0,
-  "autoSleep": 0
+  "defaultAnimId": "beating_heart",
+  "autoSleep": 120,
+  "deepSleep": true,
+  "wifiAutoConnect": false
 }
 

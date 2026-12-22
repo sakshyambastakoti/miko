@@ -28,7 +28,7 @@ AnimationEngine::AnimationEngine(Max7219Driver& driver)
 
 void AnimationEngine::begin() {
     _driver.begin();
-    playBuiltin(0);
+    playBuiltin(getFirstActiveBuiltinIndex());
 }
 
 void AnimationEngine::setMode(DisplayMode mode) {
@@ -57,12 +57,18 @@ void AnimationEngine::setMode(DisplayMode mode) {
             }
             _lastTimerTickMs = millis();
             renderTimerFrame();
+        } else if (_currentMode == MODE_HOTSPOT) {
+            if (HOTSPOT_ANIMATION.frameCount > 0) {
+                _driver.writeBuffer(HOTSPOT_ANIMATION.frames[0].data);
+            }
         }
     }
 }
 
 void AnimationEngine::playBuiltin(size_t index) {
-    if (index >= BUILTIN_ANIMATION_COUNT) index = 0;
+    if (index >= BUILTIN_ANIMATION_COUNT || isBuiltinAnimationHidden(index)) {
+        index = getFirstActiveBuiltinIndex();
+    }
     _builtinIndex = index;
     _activeBuiltin = getBuiltinAnimation(index);
     _currentFrame = 0;
@@ -79,6 +85,7 @@ bool AnimationEngine::playBuiltinById(const char* id) {
 
     for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
         if (&BUILTIN_ANIMATIONS[i] == def) {
+            if (isBuiltinAnimationHidden(i)) return false;
             playBuiltin(i);
             return true;
         }
@@ -86,20 +93,48 @@ bool AnimationEngine::playBuiltinById(const char* id) {
     return false;
 }
 
+void AnimationEngine::ensureActiveBuiltin() {
+    if (_currentMode == MODE_LIBRARY && isBuiltinAnimationHidden(_builtinIndex)) {
+        playBuiltin(getFirstActiveBuiltinIndex());
+    }
+}
+
 void AnimationEngine::nextAnimation() {
     if (_currentMode == MODE_LIBRARY) {
-        playBuiltin((_builtinIndex + 1) % BUILTIN_ANIMATION_COUNT);
+        for (size_t step = 1; step <= BUILTIN_ANIMATION_COUNT; step++) {
+            size_t idx = (_builtinIndex + step) % BUILTIN_ANIMATION_COUNT;
+            if (!isBuiltinAnimationHidden(idx)) {
+                playBuiltin(idx);
+                return;
+            }
+        }
     } else if (_currentMode == MODE_RANDOM) {
-        size_t nextIdx = random(0, BUILTIN_ANIMATION_COUNT);
-        playBuiltin(nextIdx);
-        _currentMode = MODE_RANDOM;
+        size_t activeCount = getActiveBuiltinAnimationCount();
+        if (activeCount == 0) return;
+        size_t pick = random(0, activeCount);
+        size_t seen = 0;
+        for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
+            if (!isBuiltinAnimationHidden(i)) {
+                if (seen == pick) {
+                    playBuiltin(i);
+                    _currentMode = MODE_RANDOM;
+                    return;
+                }
+                seen++;
+            }
+        }
     }
 }
 
 void AnimationEngine::prevAnimation() {
     if (_currentMode == MODE_LIBRARY) {
-        size_t prevIdx = (_builtinIndex == 0) ? (BUILTIN_ANIMATION_COUNT - 1) : (_builtinIndex - 1);
-        playBuiltin(prevIdx);
+        for (size_t step = 1; step <= BUILTIN_ANIMATION_COUNT; step++) {
+            size_t idx = (_builtinIndex + BUILTIN_ANIMATION_COUNT - (step % BUILTIN_ANIMATION_COUNT)) % BUILTIN_ANIMATION_COUNT;
+            if (!isBuiltinAnimationHidden(idx)) {
+                playBuiltin(idx);
+                return;
+            }
+        }
     }
 }
 
@@ -116,6 +151,8 @@ const char* AnimationEngine::getActiveAnimationName() const {
         return "Static Frame";
     } else if (_currentMode == MODE_TIMER) {
         return "Sand Timer";
+    } else if (_currentMode == MODE_HOTSPOT) {
+        return HOTSPOT_ANIMATION.name;
     }
     return "Off";
 }
@@ -125,6 +162,8 @@ const char* AnimationEngine::getActiveAnimationId() const {
         return _activeBuiltin->id;
     } else if (_currentMode == MODE_CUSTOM) {
         return _activeCustom.id;
+    } else if (_currentMode == MODE_HOTSPOT) {
+        return HOTSPOT_ANIMATION.id;
     }
     return "";
 }
@@ -198,6 +237,8 @@ uint8_t AnimationEngine::getTotalFrames() const {
         return _activeCustom.frameCount;
     } else if (_currentMode == MODE_TIMER) {
         return 12;
+    } else if (_currentMode == MODE_HOTSPOT) {
+        return HOTSPOT_ANIMATION.frameCount;
     }
     return 1;
 }
@@ -220,6 +261,9 @@ void AnimationEngine::update() {
             break;
         case MODE_TIMER:
             updateTimer();
+            break;
+        case MODE_HOTSPOT:
+            updateHotspot();
             break;
         case MODE_STATIC:
         case MODE_OFF:
@@ -291,7 +335,21 @@ void AnimationEngine::updateRandom() {
     if (now - _lastRandomSwitchTime >= _randomDurationMs) {
         _lastRandomSwitchTime = now;
         _randomDurationMs = random(4000, 9000); // 4-9 seconds
-        size_t nextIdx = random(0, BUILTIN_ANIMATION_COUNT);
+        size_t activeCount = getActiveBuiltinAnimationCount();
+        size_t nextIdx = getFirstActiveBuiltinIndex();
+        if (activeCount > 0) {
+            size_t pick = random(0, activeCount);
+            size_t seen = 0;
+            for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
+                if (!isBuiltinAnimationHidden(i)) {
+                    if (seen == pick) {
+                        nextIdx = i;
+                        break;
+                    }
+                    seen++;
+                }
+            }
+        }
         _builtinIndex = nextIdx;
         _activeBuiltin = getBuiltinAnimation(nextIdx);
         _currentFrame = 0;
@@ -302,6 +360,20 @@ void AnimationEngine::updateRandom() {
 
     // Play current animation frames
     updateBuiltin();
+}
+
+void AnimationEngine::updateHotspot() {
+    if (HOTSPOT_ANIMATION.frameCount == 0) return;
+
+    unsigned long now = millis();
+    uint16_t duration = HOTSPOT_ANIMATION.frames[_currentFrame].durationMs;
+    if (duration < 20) duration = 20;
+
+    if (now - _lastFrameTime >= duration) {
+        _lastFrameTime = now;
+        _currentFrame = (_currentFrame + 1) % HOTSPOT_ANIMATION.frameCount;
+        _driver.writeBuffer(HOTSPOT_ANIMATION.frames[_currentFrame].data);
+    }
 }
 
 void AnimationEngine::updateTimer() {

@@ -28,6 +28,8 @@ public:
     void broadcastStatus();
     void lock();
     void unlock();
+    bool hasClients() { return _ws.count() > 0; }
+    bool consumeDeepSleepRequest();
 
 private:
     AnimationEngine& _engine;
@@ -42,6 +44,8 @@ private:
     unsigned long _lastBroadcastTime;
     bool _restartPending;
     unsigned long _restartAtMs;
+    bool _deepSleepPending;
+    unsigned long _deepSleepAtMs;
 
     void setupRoutes();
     void setupWebSocket();

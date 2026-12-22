@@ -31,6 +31,7 @@ public:
     bool playBuiltinById(const char* id);
     void nextAnimation();
     void prevAnimation();
+    void ensureActiveBuiltin();
     size_t getBuiltinIndex() const { return _builtinIndex; }
     const char* getActiveAnimationName() const;
     const char* getActiveAnimationId() const;
@@ -109,6 +110,7 @@ private:
     void updateText();
     void updateRandom();
     void updateTimer();
+    void updateHotspot();
     void renderTimerFrame();
 };
 

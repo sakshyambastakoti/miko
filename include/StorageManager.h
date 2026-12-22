@@ -25,6 +25,10 @@ public:
     bool getCustomAnimationById(const char* id, CustomAnimation& outAnim);
     String getCustomAnimationsJson();
 
+    // Hidden Built-in Animations
+    bool loadHiddenAnimations();
+    bool saveHiddenAnimations();
+
     // Storage diagnostics
     size_t getTotalBytes();
     size_t getUsedBytes();

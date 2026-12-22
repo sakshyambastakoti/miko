@@ -61,9 +61,17 @@ void SystemDiagnostics::serializeStatusJson(JsonDocument& doc,
     doc["flipH"] = config.flipHorizontal;
     doc["flipV"] = config.flipVertical;
     doc["isPowered"] = engine.getDriver().isPowered();
+    doc["defaultAnimId"] = config.defaultAnimId;
     if (engine.getMode() == MODE_TIMER) {
         doc["timerRemaining"] = engine.getTimerRemainingSeconds();
     }
+
+    // Power & Sleep Telemetry
+    JsonObject pwr = doc["power"].to<JsonObject>();
+    pwr["autoSleepSec"] = config.autoSleepSec;
+    pwr["deepSleep"] = config.deepSleepEnabled;
+    pwr["sleepRemaining"] = power.getSecondsUntilSleep();
+    pwr["wifiAutoConnect"] = config.wifiAutoConnect;
 
     // Network
     JsonObject net = doc["network"].to<JsonObject>();

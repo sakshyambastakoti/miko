@@ -6,6 +6,7 @@ WiFiManager::WiFiManager()
       _dnsRunning(false),
       _mdnsStarted(false),
       _bgScanInProgress(false),
+      _staAutoReconnect(false),
       _apAlwaysOn(false),
       _lastReconnectAttempt(0),
       _reconnectAttempts(0) {}
@@ -18,6 +19,12 @@ void WiFiManager::begin(const DeviceConfig& config) {
     _apPassword = String(config.apPassword);
     _apAlwaysOn = config.apAlwaysOn;
 
+    // Initialize Wi-Fi / LWIP stack once before WebServer binds
+    WiFi.persistent(false);
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false); // Low latency for WebSocket & Web server
+    WiFi.setHostname(MIKO_MDNS_NAME);
+
     // Generate custom AP SSID with last 4 characters of MAC
     String mac = WiFi.macAddress();
     mac.replace(":", "");
@@ -25,11 +32,14 @@ void WiFiManager::begin(const DeviceConfig& config) {
     suffix.toUpperCase();
     _apSsid = String(MIKO_AP_SSID_PREFIX) + suffix;
 
-    WiFi.persistent(false);
-    WiFi.setSleep(false); // Low latency for WebSocket & Web server
-    WiFi.setHostname(MIKO_MDNS_NAME);
-
-    connectBestAvailable();
+    // Auto-connect saved Wi-Fi on boot only if explicitly enabled;
+    // otherwise start instantly in offline 80 MHz power-save animation mode.
+    if (config.wifiAutoConnect) {
+        connectSavedWifi();
+    } else {
+        Serial.println("[WiFi] Keychain battery mode: Wi-Fi off at boot (Hold 2s = Saved Wi-Fi, 4s = Hotspot).");
+        turnOffWifiIfIdle();
+    }
 }
 
 void WiFiManager::startMdns() {
@@ -42,11 +52,41 @@ void WiFiManager::startMdns() {
     }
 }
 
+void WiFiManager::stopMdns() {
+    if (_mdnsStarted) {
+        MDNS.end();
+        _mdnsStarted = false;
+    }
+}
+
+void WiFiManager::applyCpuClock(uint32_t mhz) {
+    if (getCpuFrequencyMhz() != mhz) {
+        if (setCpuFrequencyMhz(mhz)) {
+            Serial.printf("[Power] CPU clock switched -> %u MHz\n", mhz);
+        } else {
+            Serial.printf("[Power] Failed to switch CPU clock to %u MHz\n", mhz);
+        }
+    }
+}
+
+void WiFiManager::turnOffWifiIfIdle() {
+    if (_apActive || WiFi.status() == WL_CONNECTED) return;
+    stopMdns();
+    WiFi.disconnect(false);
+    WiFi.mode(WIFI_OFF);
+    applyCpuClock(MIKO_CPU_FREQ_IDLE_MHZ);
+    Serial.println("[WiFi] Radio off (offline animation mode @ 80 MHz).");
+}
+
 void WiFiManager::setupAP() {
     if (_apActive) return;
 
+    // Boost CPU clock for Wi-Fi / Hotspot / Web Studio responsiveness
+    applyCpuClock(MIKO_CPU_FREQ_WIFI_MHZ);
+
     // Keep STA enabled alongside AP so Wi-Fi scanning works from MIKO Studio
     WiFi.mode(WIFI_AP_STA);
+    WiFi.setSleep(false);
     WiFi.softAPConfig(IPAddress(192, 168, 4, 1),
                       IPAddress(192, 168, 4, 1),
                       IPAddress(255, 255, 255, 0));
@@ -60,14 +100,16 @@ void WiFiManager::setupAP() {
 
     if (ok) {
         _apActive = true;
+        // Resolve only miko.local (no wildcard captive-portal hijack or OS redirects)
         _dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
-        _dnsServer.start(53, "*", WiFi.softAPIP());
+        _dnsServer.start(53, MIKO_WEB_DOMAIN, WiFi.softAPIP());
         _dnsRunning = true;
         startMdns();
         Serial.printf("[WiFi AP] Active! SSID: %s | URL: http://%s (IP: %s)\n",
                       _apSsid.c_str(), MIKO_WEB_DOMAIN, WiFi.softAPIP().toString().c_str());
     } else {
         Serial.println("[WiFi AP] Failed to start SoftAP");
+        turnOffWifiIfIdle();
     }
 }
 
@@ -95,25 +137,35 @@ bool WiFiManager::connectStation(const String& ssid, const String& password) {
     return false;
 }
 
-void WiFiManager::connectBestAvailable() {
+bool WiFiManager::connectSavedWifi() {
     bool hasPrimary = (_staSsid.length() > 0);
     bool hasDefault = (_defaultStaSsid.length() > 0);
 
-    // If no Wi-Fi is configured at all, open local Wi-Fi Hotspot immediately
+    // Ensure local Hotspot is closed when attempting/switching to saved Wi-Fi
+    if (_apActive) {
+        if (_dnsRunning) {
+            _dnsServer.stop();
+            _dnsRunning = false;
+        }
+        WiFi.softAPdisconnect(true);
+        _apActive = false;
+    }
+
     if (!hasPrimary && !hasDefault) {
-        Serial.println("[WiFi] No Wi-Fi configured. Opening local Wi-Fi Hotspot.");
-        setupAP();
-        return;
+        Serial.println("[WiFi] No saved Wi-Fi configured. Staying in normal animation mode.");
+        _staAutoReconnect = false;
+        turnOffWifiIfIdle();
+        return false;
     }
 
-    if (_apAlwaysOn) {
-        setupAP();
-    } else {
-        WiFi.mode(WIFI_STA);
-    }
+    // Boost CPU clock to 240 MHz for Wi-Fi scan and connection
+    applyCpuClock(MIKO_CPU_FREQ_WIFI_MHZ);
 
-    // Check which configured Wi-Fi networks are currently available
-    Serial.println("[WiFi] Scanning for available Wi-Fi networks...");
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
+    WiFi.setHostname(MIKO_MDNS_NAME);
+
+    Serial.println("[WiFi] Scanning for saved Wi-Fi networks...");
     int n = WiFi.scanNetworks(false, false);
     bool primaryAvailable = false;
     bool defaultAvailable = false;
@@ -144,15 +196,28 @@ void WiFiManager::connectBestAvailable() {
         Serial.printf("[WiFi] Default Wi-Fi '%s' not available.\n", _defaultStaSsid.c_str());
     }
 
-    if (!connected) {
-        Serial.println("[WiFi] No configured Wi-Fi available. Opening local Wi-Fi Hotspot.");
-        setupAP();
+    if (connected) {
+        _staAutoReconnect = true;
+        _reconnectAttempts = 0;
+        if (_apAlwaysOn) {
+            setupAP();
+        }
+        return true;
     }
+
+    // Never auto-open hotspot on failure: stay in normal animation mode
+    _staAutoReconnect = false;
+    turnOffWifiIfIdle();
+    return false;
 }
 
 void WiFiManager::update() {
     if (_apActive && _dnsRunning) {
         _dnsServer.processNextRequest();
+    }
+
+    if (!_staAutoReconnect) {
+        return;
     }
 
     bool hasPrimary = (_staSsid.length() > 0);
@@ -168,13 +233,8 @@ void WiFiManager::update() {
         return;
     }
 
-    // Ensure local AP stays alive if configured Wi-Fi is disconnected
-    if (!_apActive) {
-        setupAP();
-    }
-
     // Avoid background STA scans while a user is actively connected to SoftAP
-    if (WiFi.softAPgetStationNum() > 0) {
+    if (_apActive && WiFi.softAPgetStationNum() > 0) {
         return;
     }
 
@@ -223,6 +283,24 @@ void WiFiManager::toggleAp() {
     enableAp(!_apActive);
 }
 
+void WiFiManager::disconnectWifi() {
+    _staAutoReconnect = false;
+    _bgScanInProgress = false;
+    if (_apActive) {
+        if (_dnsRunning) {
+            _dnsServer.stop();
+            _dnsRunning = false;
+        }
+        WiFi.softAPdisconnect(true);
+        _apActive = false;
+    }
+    stopMdns();
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    applyCpuClock(MIKO_CPU_FREQ_IDLE_MHZ);
+    Serial.println("[WiFi] Disconnected -> offline animation mode @ 80 MHz.");
+}
+
 void WiFiManager::enableAp(bool enable) {
     if (enable) {
         setupAP();
@@ -234,6 +312,7 @@ void WiFiManager::enableAp(bool enable) {
         WiFi.softAPdisconnect(true);
         _apActive = false;
         Serial.println("[WiFi AP] SoftAP disabled");
+        turnOffWifiIfIdle();
     }
 }
 
@@ -241,10 +320,17 @@ String WiFiManager::getIpAddress() const {
     if (WiFi.status() == WL_CONNECTED) {
         return WiFi.localIP().toString();
     }
-    return WiFi.softAPIP().toString();
+    if (_apActive) {
+        return WiFi.softAPIP().toString();
+    }
+    return "0.0.0.0";
 }
 
 String WiFiManager::scanNetworksJson() {
+    applyCpuClock(MIKO_CPU_FREQ_WIFI_MHZ);
+    if (WiFi.getMode() == WIFI_OFF) {
+        WiFi.mode(WIFI_STA);
+    }
     int n = WiFi.scanComplete();
     if (n == WIFI_SCAN_FAILED) {
         WiFi.scanNetworks(true);
@@ -275,5 +361,5 @@ String WiFiManager::scanNetworksJson() {
 void WiFiManager::updateCredentials(const char* ssid, const char* password) {
     _staSsid = String(ssid);
     _staPassword = String(password);
-    connectBestAvailable();
+    connectSavedWifi();
 }

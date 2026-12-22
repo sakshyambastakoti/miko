@@ -19,7 +19,9 @@ WebServerManager::WebServerManager(AnimationEngine& engine,
       _mutex(xSemaphoreCreateRecursiveMutex()),
       _lastBroadcastTime(0),
       _restartPending(false),
-      _restartAtMs(0) {}
+      _restartAtMs(0),
+      _deepSleepPending(false),
+      _deepSleepAtMs(0) {}
 
 void WebServerManager::lock() {
     if (_mutex) xSemaphoreTakeRecursive(_mutex, portMAX_DELAY);
@@ -169,6 +171,10 @@ void WebServerManager::setupRoutes() {
             bool p = doc["power"].as<bool>();
             _engine.setMode(p ? MODE_LIBRARY : MODE_OFF);
         }
+        if (doc["deepSleep"].is<bool>() && doc["deepSleep"].as<bool>()) {
+            _deepSleepPending = true;
+            _deepSleepAtMs = millis() + 350;
+        }
         unlock();
 
         request->send(200, "application/json", buildStatusJson());
@@ -205,22 +211,82 @@ void WebServerManager::setupRoutes() {
         broadcastStatus();
     });
 
-    // Built-in Animations List
+    // Built-in Animations List (optional ?includeHidden=1 includes deleted/hidden presets)
     _server.on("/api/animations/builtin", HTTP_GET, [this](AsyncWebServerRequest* request) {
         _power.recordUserActivity();
-        JsonDocument doc;
-        JsonArray arr = doc.to<JsonArray>();
-        for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
-            const AnimationDef* anim = getBuiltinAnimation(i);
-            JsonObject obj = arr.add<JsonObject>();
-            obj["id"] = anim->id;
-            obj["name"] = anim->name;
-            obj["category"] = anim->category;
-            obj["frames"] = anim->frameCount;
-        }
+        bool includeHidden = request->hasParam("includeHidden") &&
+                             request->getParam("includeHidden")->value() == "1";
         String res;
-        serializeJson(doc, res);
+        res.reserve(10240);
+        res += '[';
+        bool first = true;
+        for (size_t i = 0; i < BUILTIN_ANIMATION_COUNT; i++) {
+            bool hidden = isBuiltinAnimationHidden(i);
+            if (hidden && !includeHidden) continue;
+            const AnimationDef* anim = getBuiltinAnimation(i);
+            if (!anim) continue;
+            if (!first) res += ',';
+            first = false;
+            char hdr[192];
+            snprintf(hdr, sizeof(hdr),
+                     "{\"id\":\"%s\",\"name\":\"%s\",\"category\":\"%s\",\"frames\":%u,\"hidden\":%s,\"p\":[",
+                     anim->id, anim->name, anim->category, anim->frameCount,
+                     hidden ? "true" : "false");
+            res += hdr;
+            for (uint8_t f = 0; f < anim->frameCount; f++) {
+                if (f > 0) res += ',';
+                char hexFrame[20];
+                const uint8_t* d = anim->frames[f].data;
+                snprintf(hexFrame, sizeof(hexFrame),
+                         "\"%02X%02X%02X%02X%02X%02X%02X%02X\"",
+                         d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
+                res += hexFrame;
+            }
+            res += "],\"d\":[";
+            for (uint8_t f = 0; f < anim->frameCount; f++) {
+                if (f > 0) res += ',';
+                res += String(anim->frames[f].durationMs);
+            }
+            res += "]}";
+        }
+        res += ']';
         request->send(200, "application/json", res);
+    });
+
+    // Delete (Hide) Built-in Animation
+    _server.on("/api/animations/builtin", HTTP_DELETE, [this](AsyncWebServerRequest* request) {
+        _power.recordUserActivity();
+        if (!request->hasParam("id")) {
+            request->send(400, "application/json", "{\"error\":\"Missing id parameter\"}");
+            return;
+        }
+        String id = request->getParam("id")->value();
+        lock();
+        bool ok = setBuiltinAnimationHidden(id.c_str(), true);
+        if (ok) {
+            _storage.saveHiddenAnimations();
+            _engine.ensureActiveBuiltin();
+        }
+        unlock();
+        if (ok) {
+            broadcastStatus();
+            request->send(200, "application/json", "{\"status\":\"deleted\"}");
+        } else {
+            request->send(400, "application/json", "{\"error\":\"Cannot delete animation\"}");
+        }
+    });
+
+    // Restore Built-in Animation(s)
+    onJsonPost("/api/animations/builtin/restore", [this](AsyncWebServerRequest* request, JsonDocument& doc) {
+        lock();
+        if (doc["id"].is<const char*>()) {
+            setBuiltinAnimationHidden(doc["id"].as<const char*>(), false);
+        } else {
+            clearAllHiddenBuiltinAnimations();
+        }
+        bool ok = _storage.saveHiddenAnimations();
+        unlock();
+        request->send(ok ? 200 : 500, "application/json", ok ? "{\"status\":\"restored\"}" : "{\"error\":\"Restore failed\"}");
     });
 
     // Custom Animations List
@@ -297,7 +363,10 @@ void WebServerManager::setupRoutes() {
         doc["flipV"] = _config.flipVertical;
         doc["speed"] = _config.speedMultiplier;
         doc["defaultMode"] = _config.defaultMode;
+        doc["defaultAnimId"] = _config.defaultAnimId;
         doc["autoSleep"] = _config.autoSleepSec;
+        doc["deepSleep"] = _config.deepSleepEnabled;
+        doc["wifiAutoConnect"] = _config.wifiAutoConnect;
         unlock();
 
         String res;
@@ -362,6 +431,13 @@ void WebServerManager::setupRoutes() {
                 _config.defaultMode = (uint8_t)dm;
             }
         }
+        if (doc["defaultAnimId"].is<const char*>()) {
+            const char* da = doc["defaultAnimId"];
+            if (findBuiltinAnimationById(da)) {
+                strncpy(_config.defaultAnimId, da, sizeof(_config.defaultAnimId) - 1);
+                _config.defaultAnimId[sizeof(_config.defaultAnimId) - 1] = '\0';
+            }
+        }
         if (doc["rotation"].is<int>()) {
             int rot = doc["rotation"].as<int>();
             if (rot == 0 || rot == 90 || rot == 180 || rot == 270) {
@@ -378,6 +454,8 @@ void WebServerManager::setupRoutes() {
             _config.autoSleepSec = (uint16_t)sleepSec;
             _power.setAutoSleepTimeout(_config.autoSleepSec);
         }
+        if (doc["deepSleep"].is<bool>()) _config.deepSleepEnabled = doc["deepSleep"];
+        if (doc["wifiAutoConnect"].is<bool>()) _config.wifiAutoConnect = doc["wifiAutoConnect"];
         bool ok = _storage.saveConfig(_config);
         unlock();
 
@@ -434,41 +512,11 @@ void WebServerManager::setupRoutes() {
             }
         });
 
-    // Captive portal probes redirect to http://miko.net/ when AP is active
-    auto sendPortalRedirect = [this](AsyncWebServerRequest* request) {
-        if (!_wifi.isApActive()) {
-            request->send(404, "text/plain", "Not Found");
-            return;
-        }
-        AsyncWebServerResponse* res = request->beginResponse(302, "text/plain", "");
-        res->addHeader("Location", String("http://") + MIKO_WEB_DOMAIN + "/");
-        request->send(res);
-    };
-    const char* portalPaths[] = {
-        "/generate_204", "/gen_204", "/hotspot-detect.html",
-        "/library/test/success.html", "/connecttest.txt",
-        "/ncsi.txt", "/redirect", "/canonical.html", "/success.txt"
-    };
-    for (const char* path : portalPaths) {
-        _server.on(path, HTTP_GET, [sendPortalRedirect](AsyncWebServerRequest* request) {
-            sendPortalRedirect(request);
-        });
-    }
-
-    _server.onNotFound([this, sendPortalRedirect](AsyncWebServerRequest* request) {
+    // No captive-portal or OS connectivity-probe redirects:
+    // MIKO Studio is served directly at http://miko.local and http://192.168.4.1
+    _server.onNotFound([](AsyncWebServerRequest* request) {
         if (request->method() == HTTP_OPTIONS) {
             request->send(200);
-        } else if (request->method() == HTTP_GET && _wifi.isApActive() &&
-                   !request->url().startsWith("/api/") && !request->url().startsWith("/ws")) {
-            String host = request->host();
-            String apIp = WiFi.softAPIP().toString();
-            String mdnsHost = String(MIKO_MDNS_NAME) + ".local";
-            if (host != MIKO_WEB_DOMAIN && host != apIp && host != mdnsHost &&
-                (WiFi.status() != WL_CONNECTED || host != WiFi.localIP().toString())) {
-                sendPortalRedirect(request);
-                return;
-            }
-            request->send(404, "text/plain", "Not Found");
         } else {
             request->send(404, "text/plain", "Not Found");
         }
@@ -557,4 +605,12 @@ void WebServerManager::update() {
 void WebServerManager::broadcastStatus() {
     if (_ws.count() == 0 || !_ws.availableForWriteAll()) return;
     _ws.textAll(buildStatusJson());
+}
+
+bool WebServerManager::consumeDeepSleepRequest() {
+    if (_deepSleepPending && (long)(millis() - _deepSleepAtMs) >= 0) {
+        _deepSleepPending = false;
+        return true;
+    }
+    return false;
 }

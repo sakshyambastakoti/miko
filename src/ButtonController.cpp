@@ -8,12 +8,17 @@ ButtonController::ButtonController(uint8_t pin)
       _pressStartTime(0),
       _lastReleaseTime(0),
       _clickCount(0),
-      _longPressTriggered(false) {}
+      _hold2sReached(false),
+      _hold4sTriggered(false),
+      _waitForReleaseOnBoot(false) {}
 
 void ButtonController::begin() {
     pinMode(_pin, INPUT_PULLUP);
     _lastRawState = digitalRead(_pin);
     _debouncedState = _lastRawState;
+    // If booted/woken from deep sleep while button is still held LOW,
+    // wait for clean release before accepting new clicks or holds.
+    _waitForReleaseOnBoot = (_debouncedState == LOW);
 }
 
 void ButtonController::update() {
@@ -30,13 +35,32 @@ void ButtonController::update() {
         if (reading != _debouncedState) {
             _debouncedState = reading;
 
+            if (_waitForReleaseOnBoot) {
+                if (_debouncedState == HIGH) {
+                    _waitForReleaseOnBoot = false;
+                }
+                return;
+            }
+
             if (_debouncedState == LOW) {
                 // Button just pressed down
                 _pressStartTime = now;
-                _longPressTriggered = false;
+                _hold2sReached = false;
+                _hold4sTriggered = false;
             } else {
                 // Button just released
-                if (!_longPressTriggered) {
+                if (_hold4sTriggered) {
+                    // 4s hold already triggered while pressed; ignore release
+                } else if (_hold2sReached) {
+                    // Released between 2s and 4s -> trigger 2s hold action
+                    _clickCount = 0;
+                    if (_onHoldStageChange) {
+                        _onHoldStageChange(0);
+                    }
+                    if (_onHold2s) {
+                        _onHold2s();
+                    }
+                } else {
                     _clickCount++;
                     _lastReleaseTime = now;
                 }
@@ -44,13 +68,30 @@ void ButtonController::update() {
         }
     }
 
-    // Check for ongoing Long Press while held down
-    if (_debouncedState == LOW && !_longPressTriggered) {
-        if ((now - _pressStartTime) >= BTN_LONG_PRESS_MS) {
-            _longPressTriggered = true;
-            _clickCount = 0; // Cancel any pending click
-            if (_onLongPress) {
-                _onLongPress();
+    if (_waitForReleaseOnBoot) {
+        return;
+    }
+
+    // Check ongoing hold thresholds while pressed down
+    if (_debouncedState == LOW) {
+        unsigned long heldMs = now - _pressStartTime;
+
+        if (!_hold2sReached && heldMs >= BTN_HOLD_2S_MS) {
+            _hold2sReached = true;
+            _clickCount = 0; // Cancel any pending short click
+            if (_onHoldStageChange) {
+                _onHoldStageChange(1);
+            }
+        }
+
+        if (!_hold4sTriggered && heldMs >= BTN_HOLD_4S_MS) {
+            _hold4sTriggered = true;
+            _clickCount = 0;
+            if (_onHoldStageChange) {
+                _onHoldStageChange(2);
+            }
+            if (_onHold4s) {
+                _onHold4s();
             }
         }
     }
@@ -75,4 +116,3 @@ void ButtonController::update() {
         _clickCount = 0;
     }
 }
-

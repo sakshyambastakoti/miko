@@ -9,7 +9,8 @@ enum ButtonEvent {
     BTN_SINGLE_CLICK,
     BTN_DOUBLE_CLICK,
     BTN_TRIPLE_CLICK,
-    BTN_LONG_PRESS
+    BTN_HOLD_2S,
+    BTN_HOLD_4S
 };
 
 class ButtonController {
@@ -19,10 +20,12 @@ public:
     void begin();
     void update(); // Call in loop()
 
-    void onSingleClick(std::function<void()> cb) { _onSingleClick = cb; }
-    void onDoubleClick(std::function<void()> cb) { _onDoubleClick = cb; }
-    void onTripleClick(std::function<void()> cb) { _onTripleClick = cb; }
-    void onLongPress(std::function<void()> cb)   { _onLongPress = cb; }
+    void onSingleClick(std::function<void()> cb)           { _onSingleClick = cb; }
+    void onDoubleClick(std::function<void()> cb)           { _onDoubleClick = cb; }
+    void onTripleClick(std::function<void()> cb)           { _onTripleClick = cb; }
+    void onHold2s(std::function<void()> cb)                { _onHold2s = cb; }
+    void onHold4s(std::function<void()> cb)                { _onHold4s = cb; }
+    void onHoldStageChange(std::function<void(uint8_t)> cb){ _onHoldStageChange = cb; }
 
     bool isPressed() const { return _lastRawState == LOW; }
 
@@ -31,7 +34,9 @@ private:
     std::function<void()> _onSingleClick;
     std::function<void()> _onDoubleClick;
     std::function<void()> _onTripleClick;
-    std::function<void()> _onLongPress;
+    std::function<void()> _onHold2s;
+    std::function<void()> _onHold4s;
+    std::function<void(uint8_t)> _onHoldStageChange;
 
     int _lastRawState;
     int _debouncedState;
@@ -39,6 +44,7 @@ private:
     unsigned long _pressStartTime;
     unsigned long _lastReleaseTime;
     uint8_t _clickCount;
-    bool _longPressTriggered;
+    bool _hold2sReached;
+    bool _hold4sTriggered;
+    bool _waitForReleaseOnBoot;
 };
-

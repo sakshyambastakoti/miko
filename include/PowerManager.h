@@ -9,9 +9,11 @@ public:
 
     void begin();
     void setAutoSleepTimeout(uint16_t seconds) { _autoSleepTimeoutSec = seconds; }
+    uint16_t getAutoSleepTimeout() const { return _autoSleepTimeoutSec; }
 
     void recordUserActivity();
     bool isSleepTimeoutReached();
+    uint32_t getSecondsUntilSleep() const;
 
 private:
     unsigned long _lastActivityTime;

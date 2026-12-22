@@ -304,15 +304,58 @@ input[type=range]::-moz-range-thumb{
 .thumb canvas{width:38px;height:38px;image-rendering:pixelated}
 .thumb span{font-family:var(--mono);font-size:.6rem;color:#a1a1aa}
 
-/* Library Cards */
-.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px}
-.lib-card{
-  background:var(--bg-secondary);border:1px solid var(--border-color);
-  padding:10px;text-align:left;cursor:pointer;transition:all .12s;
+/* Library Cards & Controls */
+.lib-toolbar{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.lib-search-row{display:flex;gap:6px;flex-wrap:wrap}
+.lib-search-row .fc{flex:1;min-width:140px;min-height:34px;padding:6px 10px;font-family:var(--mono);font-size:.76rem}
+.cat-pills{display:flex;flex-wrap:wrap;gap:5px}
+.cat-pill{
+  padding:5px 8px;background:var(--bg-secondary);color:var(--text-muted);
+  border:1px solid var(--border-color);font-family:var(--mono);font-size:.63rem;
+  font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:all .12s;
 }
-.lib-card:hover{border-color:var(--border-active);background:var(--bg-card-hover)}
-.lib-name{font-size:.8rem;font-weight:700;margin-bottom:3px}
-.lib-meta{font-family:var(--mono);font-size:.64rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+.cat-pill:hover{color:var(--text-main);border-color:var(--border-frame)}
+.cat-pill.active{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--border-active)}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:9px}
+.lib-card{
+  position:relative;background:var(--bg-secondary);border:1px solid var(--border-color);
+  padding:9px;text-align:left;cursor:pointer;transition:all .13s;
+  display:flex;flex-direction:column;gap:7px;
+}
+.lib-card:hover{border-color:var(--border-active);background:var(--bg-card-hover);transform:translateY(-1px)}
+.lib-card.playing{border-color:var(--nothing-red);box-shadow:0 0 0 1px var(--nothing-red),0 0 16px rgba(230,0,0,.18)}
+.lib-prev-wrap{
+  width:100%;aspect-ratio:1/1;background:var(--bezel-bg);
+  border:1px solid var(--bezel-border);display:flex;align-items:center;justify-content:center;
+  padding:6px;box-shadow:inset 0 0 10px #000;
+}
+.lib-prev-wrap canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.lib-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
+.lib-name{font-size:.78rem;font-weight:700;line-height:1.2}
+.lib-meta{font-family:var(--mono);font-size:.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.lib-live{
+  position:absolute;top:6px;left:6px;z-index:2;
+  background:var(--nothing-red);color:#fff;font-family:var(--mono);
+  font-size:.52rem;font-weight:800;letter-spacing:.08em;padding:2px 4px;
+}
+.fav-btn{
+  position:absolute;top:6px;right:6px;z-index:2;width:24px;height:24px;
+  background:rgba(2,2,3,.78);border:1px solid var(--border-color);color:#71717a;
+  font-size:.78rem;line-height:1;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .12s;
+}
+.fav-btn:hover{border-color:var(--border-active);color:#fff}
+.fav-btn.on{color:#ff2a2a;border-color:var(--nothing-red)}
+.hotspot-bar{
+  display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:9px 11px;margin-bottom:12px;background:rgba(230,0,0,.1);
+  border:1px solid var(--nothing-red);font-family:var(--mono);font-size:.7rem;
+  font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+}
+.hotspot-bar.show{display:flex}
+.hotspot-bar .hp-left{display:flex;align-items:center;gap:8px;color:var(--text-main)}
+.hotspot-bar .hp-dot{width:7px;height:7px;background:var(--nothing-red);box-shadow:0 0 8px var(--led-glow)}
+.hotspot-bar .hp-url{color:var(--nothing-red)}
 
 /* Progress, Output & Toast */
 .pbar{width:100%;height:8px;background:var(--bg-input);border:1px solid var(--border-color);overflow:hidden;margin:10px 0}
@@ -404,6 +447,10 @@ input[type=range]::-moz-range-thumb{
           </div>
           <span id="dashModeBadge" class="sec-badge">LIBRARY</span>
         </div>
+        <div id="hotspotBanner" class="hotspot-bar">
+          <div class="hp-left"><span class="hp-dot"></span><span>HOTSPOT BEACON ACTIVE</span></div>
+          <span class="hp-url"><a id="hotspotUrl" href="http://miko.local" style="color:inherit;text-decoration:underline">http://miko.local</a> · <a id="hotspotIpUrl" href="http://192.168.4.1" style="color:inherit;text-decoration:none">192.168.4.1</a></span>
+        </div>
         <div class="grid-2">
           <div class="card">
             <div class="card-h"><span>HARDWARE MIRROR</span><b id="dashFrameInfo">01 / 04</b></div>
@@ -446,7 +493,8 @@ input[type=range]::-moz-range-thumb{
             <div class="card">
               <div class="card-h"><span>NODE TELEMETRY</span><b id="telName">MIKO</b></div>
               <div class="stat"><span>Network</span><b id="telSsid">--</b></div>
-              <div class="stat"><span>Portal / IP</span><b id="telIp">--</b></div>
+              <div class="stat"><span>Portal / IP</span><b id="telIp"><a href="http://miko.local" style="color:inherit;text-decoration:underline">miko.local</a></b></div>
+              <div class="stat"><span>CPU Clock</span><b id="telCpu">-- MHz</b></div>
               <div class="stat"><span>Uptime</span><b id="telUptime">00:00:00</b></div>
               <div class="stat"><span>Free Heap</span><b id="telHeap">-- KB</b></div>
             </div>
@@ -576,10 +624,18 @@ input[type=range]::-moz-range-thumb{
             <span class="sec-index">MODULE // 05</span>
             <h2 class="sec-title">ANIMATION LIBRARY</h2>
           </div>
-          <span class="sec-badge">16 BUILT-IN</span>
+          <span id="libCountBadge" class="sec-badge">38 BUILT-IN</span>
         </div>
         <div class="card">
-          <div class="card-h"><span>BUILT-IN PRESETS</span><span>FLASH</span></div>
+          <div class="card-h"><span>BUILT-IN PRESETS</span><span>LIVE PREVIEW</span></div>
+          <div class="lib-toolbar">
+            <div class="lib-search-row">
+              <input type="text" id="libSearch" class="fc" placeholder="Search animations..." oninput="renderBuiltinLibrary()">
+              <button class="btn btn-red btn-sm" onclick="shuffleLibraryAnim()">Shuffle</button>
+              <button class="btn btn-sm" onclick="apiControl({mode:3});toast('AUTO-CYCLE ON')">Auto-Cycle</button>
+            </div>
+            <div class="cat-pills" id="libCatPills"></div>
+          </div>
           <div class="lib-grid" id="builtinLibrary"></div>
         </div>
         <div class="card">
@@ -651,7 +707,7 @@ input[type=range]::-moz-range-thumb{
         </div>
 
         <div class="card">
-          <div class="card-h"><span>WI-FI GATEWAY</span><span>MIKO.NET</span></div>
+          <div class="card-h"><span>WI-FI GATEWAY</span><span>MIKO.LOCAL</span></div>
           <div class="fg">
             <button class="btn btn-sm" onclick="scanWifi()">Scan 2.4 GHz</button>
             <select id="cfgWifiScanList" class="fc" style="margin-top:8px;display:none" onchange="if(this.value)document.getElementById('cfgWifiSsid').value=this.value"></select>
@@ -679,7 +735,7 @@ input[type=range]::-moz-range-thumb{
           <div class="fg">
             <label class="check"><input type="checkbox" id="cfgApAlwaysOn"> Keep Hotspot Active When Connected</label>
           </div>
-          <p style="font-family:var(--mono);font-size:.68rem;color:var(--text-muted);margin-bottom:10px">HOTSPOT URL: http://miko.net · LOCAL WI-FI: http://miko.local</p>
+          <p style="font-family:var(--mono);font-size:.68rem;color:var(--text-muted);margin-bottom:10px">PORTAL URL: <a href="http://miko.local" style="color:var(--nothing-red);text-decoration:underline">http://miko.local</a> · DIRECT IP: <a href="http://192.168.4.1" style="color:var(--text-main);text-decoration:underline">http://192.168.4.1</a></p>
           <div class="row-stretch">
             <button class="btn" onclick="saveSettings(false)">Save Settings</button>
             <button class="btn btn-primary" onclick="saveSettings(true)">Save &amp; Reboot</button>
@@ -714,12 +770,15 @@ input[type=range]::-moz-range-thumb{
 <div id="toast" class="toast"></div>
 
 <script>
-const MODES=['LIBRARY','CUSTOM','TEXT','RANDOM','STATIC','OFF','TIMER'];
+const MODES=['LIBRARY','CUSTOM','TEXT','RANDOM','STATIC','OFF','TIMER','HOTSPOT'];
 let ws=null,currentTab='dashboard',isPlaying=true,isPowered=true;
 let dashLeds=[],editorLeds=[],studioLeds=[];
 let editorGrid=[0,0,0,0,0,0,0,0];
 let studioFrames=[{data:[0x3C,0x42,0xA5,0x81,0x81,0x99,0x42,0x3C],duration:250}];
 let selectedFrameIdx=0,painting=false,paintVal=1,speedTimer=null,brightTimer=null;
+let builtinCache=[],customCache=[],activeAnimId='',activeModeIdx=0;
+let activeLibCat='ALL',libPrevTimer=null,libAnimItems=[];
+let libFavs=[];try{libFavs=JSON.parse(localStorage.getItem('miko_favs')||'[]');if(!Array.isArray(libFavs))libFavs=[];}catch(e){libFavs=[];}
 
 function syncThemeUI(){
   const t=document.documentElement.getAttribute('data-theme')||'dark';
@@ -750,7 +809,7 @@ function switchTab(id){
   document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.rail-btn').forEach(el=>el.classList.toggle('active',el.dataset.tab===id));
   document.getElementById('tab-'+id).classList.add('active');
-  if(id==='library')loadLibraries();
+  if(id==='library'){loadLibraries();startLibPreviewLoop();}else{stopLibPreviewLoop();}
   if(id==='settings')loadSettings();
 }
 
@@ -809,17 +868,37 @@ function initWebSocket(){
 function handleStatus(st){
   if(st.network){
     document.getElementById('telSsid').textContent=st.network.connected?st.network.ssid:'Hotspot';
-    document.getElementById('telIp').textContent=st.network.usingHotspot?(st.network.host||'miko.net'):st.network.ip;
+    const host=st.network.host||'miko.local';
+    const ip=st.network.apIp||'192.168.4.1';
+    const telIp=document.getElementById('telIp');
+    const dispAddr=st.network.usingHotspot?host:(st.network.ip||host);
+    telIp.innerHTML=`<a href="http://${dispAddr}" style="color:inherit;text-decoration:underline">${dispAddr}</a>`;
+    const hpBar=document.getElementById('hotspotBanner');
+    const isHp=!!st.network.usingHotspot||st.mode===7;
+    if(hpBar){
+      hpBar.classList.toggle('show',isHp);
+      const u=document.getElementById('hotspotUrl');
+      if(u){u.href='http://'+host;u.textContent='http://'+host;}
+      const ipu=document.getElementById('hotspotIpUrl');
+      if(ipu){ipu.href='http://'+ip;ipu.textContent=ip;}
+    }
   }
   if(st.system){
+    const cpuEl=document.getElementById('telCpu');
+    if(cpuEl&&st.system.cpuFreq)cpuEl.textContent=st.system.cpuFreq+' MHz';
     document.getElementById('telUptime').textContent=st.system.uptimeStr;
     document.getElementById('telHeap').textContent=Math.round(st.system.freeHeap/1024)+' KB';
   }
   if(st.deviceName)document.getElementById('telName').textContent=st.deviceName;
   if(st.mode!==undefined){
+    activeModeIdx=st.mode;
     document.getElementById('dashModeBadge').textContent=MODES[st.mode]||'LIBRARY';
     isPowered=st.isPowered!==false&&st.mode!==5;
     document.getElementById('btnPower').textContent=isPowered?'Sleep':'Wake';
+  }
+  if(st.animId!==undefined&&st.animId!==activeAnimId){
+    activeAnimId=st.animId;
+    if(currentTab==='library')syncLibraryPlayingState();
   }
   if(st.isPaused!==undefined){
     isPlaying=!st.isPaused;
@@ -953,27 +1032,172 @@ function sendScrollMessage(){
   })}).then(()=>{toast('SCROLLING');switchTab('dashboard');});
 }
 
-/* Library */
+/* Library with Live Mini LED Previews, Filters, Search & Favorites */
+function hexToRows(hex){
+  const out=[];
+  for(let r=0;r<8;r++)out.push(parseInt(hex.substr(r*2,2),16)||0);
+  return out;
+}
+function drawMiniMatrix(canvas,rows){
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width,cell=w/8;
+  ctx.fillStyle='#020203';ctx.fillRect(0,0,w,w);
+  for(let r=0;r<8;r++){
+    const b=rows[r]||0;
+    for(let c=0;c<8;c++){
+      const on=(b&(1<<(7-c)))!==0;
+      const cx=c*cell+cell/2,cy=r*cell+cell/2,rad=cell*0.36;
+      ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);
+      ctx.fillStyle=on?'#ff1e1e':'#181012';
+      ctx.fill();
+      if(on){ctx.beginPath();ctx.arc(cx,cy,rad*0.45,0,Math.PI*2);ctx.fillStyle='#ff9a9a';ctx.fill();}
+    }
+  }
+}
+function startLibPreviewLoop(){
+  stopLibPreviewLoop();
+  libPrevTimer=setInterval(()=>{
+    if(currentTab!=='library')return;
+    const now=performance.now();
+    for(let i=0;i<libAnimItems.length;i++){
+      const it=libAnimItems[i];
+      if(!it.frames||it.frames.length<1)continue;
+      if(now>=it.nextAt){
+        it.idx=(it.idx+1)%it.frames.length;
+        it.nextAt=now+Math.max(60,it.durs[it.idx]||160);
+        drawMiniMatrix(it.canvas,it.frames[it.idx]);
+      }
+    }
+  },60);
+}
+function stopLibPreviewLoop(){
+  if(libPrevTimer){clearInterval(libPrevTimer);libPrevTimer=null;}
+}
+function toggleFav(id,evt){
+  evt.stopPropagation();
+  const pos=libFavs.indexOf(id);
+  if(pos>=0)libFavs.splice(pos,1);else libFavs.push(id);
+  try{localStorage.setItem('miko_favs',JSON.stringify(libFavs));}catch(e){}
+  renderCategoryPills();
+  renderBuiltinLibrary();
+}
+function setLibCat(cat){
+  activeLibCat=cat;
+  renderCategoryPills();
+  renderBuiltinLibrary();
+}
+function renderCategoryPills(){
+  const wrap=document.getElementById('libCatPills');
+  if(!wrap)return;
+  const cats=['ALL','FAV'];
+  const counts={ALL:builtinCache.length,FAV:builtinCache.filter(x=>libFavs.includes(x.id)).length};
+  builtinCache.forEach(it=>{
+    if(!counts[it.category]){counts[it.category]=0;cats.push(it.category);}
+    counts[it.category]++;
+  });
+  wrap.innerHTML='';
+  cats.forEach(cat=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='cat-pill'+(activeLibCat===cat?' active':'');
+    b.textContent=`${cat} (${counts[cat]||0})`;
+    b.onclick=()=>setLibCat(cat);
+    wrap.appendChild(b);
+  });
+}
+function syncLibraryPlayingState(){
+  document.querySelectorAll('#builtinLibrary .lib-card').forEach(c=>{
+    const isNow=(c.dataset.id===activeAnimId&&activeModeIdx===0);
+    c.classList.toggle('playing',isNow);
+    const live=c.querySelector('.lib-live');
+    if(isNow&&!live){const sp=document.createElement('span');sp.className='lib-live';sp.textContent='LIVE';c.appendChild(sp);}
+    else if(!isNow&&live){live.remove();}
+  });
+}
+function renderBuiltinLibrary(){
+  const b=document.getElementById('builtinLibrary');
+  if(!b)return;
+  const q=(document.getElementById('libSearch').value||'').trim().toLowerCase();
+  b.innerHTML='';
+  libAnimItems=libAnimItems.filter(x=>x.custom);
+  const filtered=builtinCache.filter(it=>{
+    if(activeLibCat==='FAV'&&!libFavs.includes(it.id))return false;
+    if(activeLibCat!=='ALL'&&activeLibCat!=='FAV'&&it.category!==activeLibCat)return false;
+    if(q&&!(it.name.toLowerCase().includes(q)||it.category.toLowerCase().includes(q)||it.id.toLowerCase().includes(q)))return false;
+    return true;
+  });
+  if(!filtered.length){
+    b.innerHTML='<div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:18px;font-family:var(--mono);font-size:.76rem">No matching animations.</div>';
+    return;
+  }
+  const now=performance.now();
+  filtered.forEach(it=>{
+    const isPlayingNow=(it.id===activeAnimId&&activeModeIdx===0);
+    const isFav=libFavs.includes(it.id);
+    const c=document.createElement('div');
+    c.className='lib-card'+(isPlayingNow?' playing':'');
+    c.dataset.id=it.id;
+    c.onclick=()=>{activeAnimId=it.id;activeModeIdx=0;apiControl({animId:it.id,mode:0});syncLibraryPlayingState();toast('PLAY: '+it.name);};
+    if(isPlayingNow){const lv=document.createElement('span');lv.className='lib-live';lv.textContent='LIVE';c.appendChild(lv);}
+    const fb=document.createElement('button');
+    fb.type='button';fb.className='fav-btn'+(isFav?' on':'');fb.title='Favorite';fb.innerHTML=isFav?'&#9733;':'&#9734;';
+    fb.onclick=(e)=>toggleFav(it.id,e);
+    c.appendChild(fb);
+    const pw=document.createElement('div');pw.className='lib-prev-wrap';
+    const cv=document.createElement('canvas');cv.width=64;cv.height=64;
+    pw.appendChild(cv);c.appendChild(pw);
+    const rows=(it.p||[]).map(hexToRows);
+    const durs=it.d||rows.map(()=>180);
+    if(rows.length){
+      drawMiniMatrix(cv,rows[0]);
+      libAnimItems.push({canvas:cv,frames:rows,durs,idx:0,nextAt:now+(durs[0]||180),custom:false});
+    }
+    const foot=document.createElement('div');foot.className='lib-foot';
+    foot.innerHTML=`<div><div class="lib-name">${it.name}</div><div class="lib-meta">${it.category} · ${it.frames}F</div></div>`;
+    c.appendChild(foot);
+    b.appendChild(c);
+  });
+}
+function shuffleLibraryAnim(){
+  if(!builtinCache.length)return;
+  const pick=builtinCache[Math.floor(Math.random()*builtinCache.length)];
+  activeAnimId=pick.id;activeModeIdx=0;
+  apiControl({animId:pick.id,mode:0});
+  syncLibraryPlayingState();
+  toast('SHUFFLE: '+pick.name);
+}
 function loadLibraries(){
   fetch('/api/animations/builtin').then(r=>r.json()).then(list=>{
-    const b=document.getElementById('builtinLibrary');b.innerHTML='';
-    list.forEach(it=>{
-      const c=document.createElement('div');c.className='lib-card';
-      c.onclick=()=>{apiControl({animId:it.id,mode:0});toast('PLAY: '+it.name);};
-      c.innerHTML=`<div class="lib-name">${it.name}</div><div class="lib-meta">${it.category} · ${it.frames}F</div>`;
-      b.appendChild(c);
-    });
-  });
+    builtinCache=Array.isArray(list)?list:[];
+    const badge=document.getElementById('libCountBadge');
+    if(badge)badge.textContent=builtinCache.length+' BUILT-IN';
+    renderCategoryPills();
+    renderBuiltinLibrary();
+  }).catch(()=>{});
   fetch('/api/animations/custom').then(r=>r.json()).then(list=>{
+    customCache=Array.isArray(list)?list:[];
+    libAnimItems=libAnimItems.filter(x=>!x.custom);
     const d=document.getElementById('customLibrary');
-    if(!list||!list.length){d.innerHTML='<div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:12px">No custom animations saved yet.</div>';return;}
+    if(!customCache.length){d.innerHTML='<div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:12px">No custom animations saved yet.</div>';return;}
     d.innerHTML='';
-    list.forEach(it=>{
+    const now=performance.now();
+    customCache.forEach(it=>{
       const c=document.createElement('div');c.className='lib-card';
-      c.innerHTML=`<div class="lib-name">${it.name}</div><div class="lib-meta">${it.frames.length}F</div><div class="row-stretch" style="margin-top:8px"><button class="btn btn-red btn-sm" onclick="apiControl({customId:'${it.id}',mode:1})">Play</button><button class="btn btn-sm" onclick="deleteCustomAnim('${it.id}')">Del</button></div>`;
+      const pw=document.createElement('div');pw.className='lib-prev-wrap';
+      const cv=document.createElement('canvas');cv.width=64;cv.height=64;
+      pw.appendChild(cv);c.appendChild(pw);
+      const rows=(it.frames||[]).map(f=>f.data||[0,0,0,0,0,0,0,0]);
+      const durs=(it.frames||[]).map(f=>f.duration||200);
+      if(rows.length){
+        drawMiniMatrix(cv,rows[0]);
+        libAnimItems.push({canvas:cv,frames:rows,durs,idx:0,nextAt:now+(durs[0]||200),custom:true});
+      }
+      const info=document.createElement('div');
+      info.innerHTML=`<div class="lib-name">${it.name}</div><div class="lib-meta">${rows.length}F · CUSTOM</div><div class="row-stretch" style="margin-top:8px"><button class="btn btn-red btn-sm" onclick="event.stopPropagation();apiControl({customId:'${it.id}',mode:1});toast('PLAY: ${it.name}')">Play</button><button class="btn btn-sm" onclick="event.stopPropagation();deleteCustomAnim('${it.id}')">Del</button></div>`;
+      c.appendChild(info);
       d.appendChild(c);
     });
-  });
+  }).catch(()=>{});
 }
 function deleteCustomAnim(id){
   if(!confirm('Delete custom animation?'))return;
